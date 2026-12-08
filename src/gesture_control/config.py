@@ -18,6 +18,7 @@ except ModuleNotFoundError:  # pragma: no cover, Python 3.9/3.10
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = PROJECT_ROOT / "config" / "default.toml"
+CALIBRATION_CONFIG = PROJECT_ROOT / "config" / "calibration.toml"   # written by --calibrate
 LOCAL_CONFIG = PROJECT_ROOT / "config" / "local.toml"
 
 
@@ -41,6 +42,7 @@ class TrackerConfig:
     lost_grace_s: float = 0.30
     input_width: int = 640
     delegate: str = "gpu"
+    invert_handedness: bool = False
 
 
 @dataclass
@@ -65,6 +67,7 @@ class PoseConfig:
     stable_frames: int = 3
     confidence_window: int = 15
     palm_facing_threshold: float = 0.5
+    invert_palm_facing: bool = False
 
 
 @dataclass
@@ -72,6 +75,7 @@ class DebugConfig:
     show_window: bool = True
     jitter_window: int = 30
     window_name: str = "Spatial Gesture Control | Phase 1"
+    display_width: int = 960
 
 
 @dataclass
@@ -108,7 +112,7 @@ def _apply(section_obj: Any, values: dict, section: str) -> None:
 def load_config(path: Optional[Path] = None) -> AppConfig:
     """Load defaults, then default.toml, then local.toml, then an explicit file."""
     cfg = AppConfig()
-    files = [DEFAULT_CONFIG, LOCAL_CONFIG]
+    files = [DEFAULT_CONFIG, CALIBRATION_CONFIG, LOCAL_CONFIG]
     if path is not None:
         files.append(Path(path))
     for f in files:

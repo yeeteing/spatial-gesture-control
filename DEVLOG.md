@@ -151,3 +151,33 @@ tracks it with git. `./run.sh --doctor` on the M2 with better lighting:
 
 Change: default `[tracker] delegate` is now "gpu"; it falls back to the CPU automatically
 where no GPU service exists (Linux containers, older MediaPipe).
+
+## 2026-12-08: second live session, guided calibration
+
+Session 2 (112 s, version 4, analyzer output):
+* **Fixed:** open_palm 320 frames and point 112 frames recognized (were 0); fist 69;
+  pinch 54 (single pinch with other fingers open recognized at 46 s and 56 to 57 s);
+  pinch_two nearly gone (2 raw frames).
+* **Palm facing / handedness suspect:** open palms read "back" almost always, also in
+  the "palm facing camera" step; labels were mostly Left. If the user mainly used the right
+  hand, MediaPipe's labels are swapped, and since the palm normal sign depends on the label,
+  facing flips with it. One cause would explain both. A sample photo showing the palm side
+  is also reported "back".
+* **Curled pinch looks like a fist:** a segment with pinch ratios 0.19 to 0.43 (probably
+  the two finger pinch) has bends, gap and reach indistinguishable from the fist segment
+  (reach 0.84 to 1.03 versus 0.82 to 0.95). With fingers curled that tightly, the two cannot
+  be separated from landmarks; the pinch should be made with fingers more open.
+* **Speed:** median frame gap 80 ms although GPU inference is 6 ms.
+
+Changes:
+1. `--calibrate`: guided calibration with on screen prompts (8 poses, 2.5 s get ready +
+   3 s capture each, about 45 s). Because the prompted pose is known, it checks left/right
+   labels and palm/back against ground truth, measures this user's pinch, fist, point and
+   open hand, and writes suggested thresholds to `config/calibration.toml` (loaded after
+   default.toml, before local.toml). Reports recognition per step before and after.
+   Landmarks (no images) saved to recordings/ for re-analysis (`--analyze-calibration`).
+2. New settings `[tracker] invert_handedness` and `[pose] invert_palm_facing`.
+3. Window is displayed at 960 px wide (`[debug] display_width`): pushing full size frames
+   to a Retina window is a likely cause of the 80 ms frame gap.
+4. Tests: calibration detects swapped labels and leaves correct ones alone; suggested
+   thresholds separate the synthetic poses; timing and save/load round trip. 35 tests.

@@ -24,7 +24,17 @@ Recordings contain landmark coordinates only (no images):
 Use them to tune `config/local.toml` and to report problems: a recording reproduces exactly
 what the tracker saw.
 
-## 3. Phase 1 manual checklist (on the Mac)
+## 3. Guided calibration
+
+```bash
+./run.sh --calibrate
+```
+
+The window shows one prompt at a time (8 poses, about 45 s). It checks left/right and
+palm/back against what you were asked to do and writes `config/calibration.toml`.
+Paste the printed report when asking for help. Delete that file to undo.
+
+## 4. Phase 1 manual checklist (on the Mac)
 
 Run `./run.sh --record recordings/phase1_check.jsonl`, sit at your normal distance and go
 through the list. Note anything that does not match.
@@ -48,6 +58,6 @@ through the list. Note anything that does not match.
 
 Afterwards, send me the terminal summary and the recording file.
 
-## 4. Results so far
+## 5. Results so far
 
 See `DEVLOG.md`.

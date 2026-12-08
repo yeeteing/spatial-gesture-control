@@ -68,6 +68,13 @@ class Summary:
         return "\n".join(lines)
 
 
+def show(window: str, img: np.ndarray, width: int) -> None:
+    """Display at a fixed width: pushing full size frames to a Retina window is slow."""
+    if width and img.shape[1] > width:
+        img = cv2.resize(img, (width, int(round(img.shape[0] * width / img.shape[1]))), interpolation=cv2.INTER_AREA)
+    cv2.imshow(window, img)
+
+
 def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window: bool = True,
         recorder: Optional[LandmarkRecorder] = None, save_last: Optional[Path] = None,
         on_frame: Optional[Callable[[List[TrackedHand], float], None]] = None,
@@ -103,7 +110,7 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
             last_vis = render(frame, hands, stats, cfg)
 
             if show_window:
-                cv2.imshow(window, last_vis)
+                show(window, last_vis, cfg.debug.display_width)
                 key = cv2.waitKey(1) & 0xFF
                 while True:
                     if key in (ord("q"), 27):
@@ -121,7 +128,7 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
                         stats.paused = not stats.paused
                     if not stats.paused:
                         break
-                    cv2.imshow(window, render(frame, hands, stats, cfg))
+                    show(window, render(frame, hands, stats, cfg), cfg.debug.display_width)
                     key = cv2.waitKey(50) & 0xFF
                 # Closing the window with the red button also quits.
                 if cv2.getWindowProperty(window, cv2.WND_PROP_VISIBLE) < 1:

@@ -20,6 +20,7 @@ min_tracking_confidence = 0.5
 match_max_distance = 0.25        # max palm movement (fraction of frame) to keep a hand's identity
 lost_grace_s = 0.30              # how long a hand may vanish before its state is reset
 input_width = 640                # frames are downscaled to this width before detection (speed)
+invert_handedness = false        # set by --calibrate if left/right labels come out swapped
 delegate = "gpu"                 # "gpu" (Metal on Mac, 5.9 ms vs 21.6 ms cpu on M2) or "cpu"; gpu falls back to cpu
 
 [smoothing]
@@ -42,9 +43,11 @@ pinch_two_max_gap = 0.35               # secondary pinch needs index and middle 
 pinch_min_index_reach = 1.1            # index tip to wrist; below this it is a fist, not a pinch
 stable_frames = 3                      # frames a pose must persist before it is reported
 confidence_window = 15                 # frames used to compute pose confidence
+invert_palm_facing = false             # set by --calibrate if palm/back come out swapped
 palm_facing_threshold = 0.5            # |normal z| above this = palm/back facing camera
 
 [debug]
 show_window = true
 jitter_window = 30
+display_width = 960       # window is shown at this width (drawing a full size Retina window is slow)
 window_name = "Spatial Gesture Control | Phase 1"

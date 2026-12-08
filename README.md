@@ -18,6 +18,7 @@ cd spatial-gesture-control
 ./scripts/setup_mac.sh        # creates .venv and installs Python packages there
 ./run.sh --doctor             # checks packages, model and camera
 ./run.sh --list-cameras       # optional: list camera indices (saves no images)
+./run.sh --calibrate          # guided 45 s calibration for your hands (follow the prompts)
 ./run.sh                      # opens the hand tracking debugger
 ```
 

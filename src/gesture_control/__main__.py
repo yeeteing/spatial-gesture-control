@@ -36,6 +36,10 @@ def _parse(argv=None) -> argparse.Namespace:
                    help="list working camera indices and their resolution (saves no images)")
     p.add_argument("--snapshots", action="store_true",
                    help="with --list-cameras: also save one still per camera to reports/ (opt in; stays local)")
+    p.add_argument("--calibrate", action="store_true",
+                   help="guided calibration: follow the on screen prompts (about 45 s); writes config/calibration.toml")
+    p.add_argument("--analyze-calibration", type=Path, metavar="FILE.jsonl",
+                   help="re-analyze a saved calibration recording and rewrite config/calibration.toml")
     p.add_argument("--analyze", type=Path, metavar="FILE.jsonl",
                    help="print a text summary of a landmark recording (numbers only, safe to share)")
     return p.parse_args(argv)
@@ -107,6 +111,30 @@ def main(argv=None) -> int:
         cfg.camera.index = args.camera
     if args.doctor:
         return doctor(cfg)
+    if args.analyze_calibration:
+        from .calibrate import analyze_calibration, load_samples, write_calibration
+        report, sugg = analyze_calibration(load_samples(args.analyze_calibration), cfg)
+        write_calibration(sugg)
+        print(report)
+        return 0
+    if args.calibrate:
+        from .calibrate import run_calibration
+        from .detector import MediaPipeHandDetector
+        from .sources import CameraSource
+        c = cfg.camera
+        try:
+            source = CameraSource(c.index, c.width, c.height, c.fps, c.mirror)
+        except RuntimeError as e:
+            print(e, file=sys.stderr)
+            return 1
+        detector = MediaPipeHandDetector(cfg.tracker, cfg.resolve(cfg.tracker.model_path), video=True)
+        print("Calibration: follow the prompts at the bottom of the window. q cancels.")
+        try:
+            print(run_calibration(cfg, source, detector, show_window=not args.headless))
+        finally:
+            detector.close()
+            source.close()
+        return 0
     if args.analyze:
         from .analyze import analyze
         print(analyze(args.analyze, cfg))

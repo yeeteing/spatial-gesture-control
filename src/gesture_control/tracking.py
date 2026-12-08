@@ -105,8 +105,11 @@ class HandTracker:
         for hand, tr in zip(hands, tracks):
             tr.age += 1
             tr.last_seen = t
+            label = hand.handedness
+            if self.cfg.tracker.invert_handedness:  # calibrated: detector labels are swapped
+                label = "Left" if label == "Right" else "Right"
             # Handedness voting smooths out occasional label flips from the detector.
-            vote = hand.handedness_score if hand.handedness == "Right" else -hand.handedness_score
+            vote = hand.handedness_score if label == "Right" else -hand.handedness_score
             tr.handed_vote = vote if tr.age == 1 else 0.8 * tr.handed_vote + 0.2 * vote
             handed = "Right" if tr.handed_vote >= 0 else "Left"
             if handed != hand.handedness:

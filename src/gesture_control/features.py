@@ -139,6 +139,8 @@ def compute_features(hand: RawHand, cfg: PoseConfig) -> HandFeatures:
     bends = {f: (finger_bend(w, f) if f == "thumb" else pip_bend(w, f)) for f in FINGER_ORDER}
     fingers = {f: classify_finger(bends[f], f, cfg) for f in FINGER_ORDER}
     normal = palm_normal(w, hand.handedness)
+    if cfg.invert_palm_facing:  # calibrated: palm and back come out swapped
+        normal = -normal
     if normal[2] <= -cfg.palm_facing_threshold:
         facing = "palm"
     elif normal[2] >= cfg.palm_facing_threshold:
