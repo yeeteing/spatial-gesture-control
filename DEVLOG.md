@@ -140,3 +140,14 @@ Diagnosis and fixes:
 5. **Log noise.** Native stderr is muted while MediaPipe loads (env vars did not work).
 6. New `--analyze FILE.jsonl` prints a text summary and per second timeline of a recording
    (numbers only), so recordings can be diagnosed without sending the file.
+
+## 2026-12-08: GPU on the Mac
+
+Project moved to GitHub (private): yeeteing/spatial-gesture-control; the Mac folder now
+tracks it with git. `./run.sh --doctor` on the M2 with better lighting:
+* camera 0: 1280x720 at 24 fps (was 14 fps in dim light)
+* inference with no hand in view: CPU 21.6 ms, **GPU 5.9 ms** (3.7x faster)
+* native log noise gone
+
+Change: default `[tracker] delegate` is now "gpu"; it falls back to the CPU automatically
+where no GPU service exists (Linux containers, older MediaPipe).

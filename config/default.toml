@@ -20,7 +20,7 @@ min_tracking_confidence = 0.5
 match_max_distance = 0.25        # max palm movement (fraction of frame) to keep a hand's identity
 lost_grace_s = 0.30              # how long a hand may vanish before its state is reset
 input_width = 640                # frames are downscaled to this width before detection (speed)
-delegate = "cpu"                 # "cpu" or "gpu" (falls back to cpu if gpu is unavailable)
+delegate = "gpu"                 # "gpu" (Metal on Mac, 5.9 ms vs 21.6 ms cpu on M2) or "cpu"; gpu falls back to cpu
 
 [smoothing]
 # One Euro filter (Casiez et al. 2012) applied to positions in normalized coordinates.

@@ -40,7 +40,7 @@ class TrackerConfig:
     match_max_distance: float = 0.25
     lost_grace_s: float = 0.30
     input_width: int = 640
-    delegate: str = "cpu"
+    delegate: str = "gpu"
 
 
 @dataclass
