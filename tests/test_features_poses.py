@@ -1,0 +1,126 @@
+import numpy as np
+import pytest
+
+from gesture_control.config import PoseConfig
+from gesture_control.features import CURLED, EXTENDED, compute_features
+from gesture_control.poses import PinchLatch, Pose, PoseStabilizer, classify
+from synth import FIST, OPEN, POINT, make_hand
+
+CFG = PoseConfig()
+
+
+def pose_of(hand, cfg=CFG):
+    f = compute_features(hand, cfg)
+    idx = f.pinch_index < cfg.pinch_on_ratio
+    mid = f.pinch_middle < cfg.pinch_middle_on_ratio
+    return classify(f, idx, mid, cfg), f
+
+
+@pytest.mark.parametrize("handedness", ["Right", "Left"])
+@pytest.mark.parametrize("facing", ["palm", "back"])
+def test_open_palm_all_fingers_extended(handedness, facing):
+    pose, f = pose_of(make_hand(OPEN, handedness=handedness, facing=facing))
+    assert all(f.fingers[x] == EXTENDED for x in ("index", "middle", "ring", "pinky"))
+    assert pose == Pose.OPEN_PALM
+
+
+@pytest.mark.parametrize("handedness", ["Right", "Left"])
+@pytest.mark.parametrize("facing", ["palm", "back"])
+def test_palm_orientation(handedness, facing):
+    _, f = pose_of(make_hand(OPEN, handedness=handedness, facing=facing))
+    assert f.facing == facing
+    assert f.direction == "up"
+
+
+def test_relaxed_open_hand_is_open_palm():
+    """Regression from real photos and the first live run: relaxed open hands bend
+    30 to 40 degrees at the knuckles and the fingertip joint estimate is noisy."""
+    relaxed = {n: (38, 25, 45) for n in ("index", "middle", "ring", "pinky")}
+    pose, f = pose_of(make_hand(OPEN, joints=relaxed))
+    assert pose == Pose.OPEN_PALM
+
+
+def test_point_with_relaxed_index():
+    joints = {"index": (35, 20, 40)}
+    pose, _ = pose_of(make_hand(POINT, joints=joints))
+    assert pose == Pose.POINT
+
+
+def test_fist():
+    pose, f = pose_of(make_hand(FIST))
+    assert all(f.fingers[x] == CURLED for x in ("index", "middle", "ring", "pinky"))
+    assert pose == Pose.FIST
+
+
+@pytest.mark.parametrize("handedness", ["Right", "Left"])
+def test_point(handedness):
+    pose, f = pose_of(make_hand(POINT, handedness=handedness))
+    assert f.fingers["index"] == EXTENDED
+    assert pose == Pose.POINT
+
+
+def test_victory_is_not_point():
+    pose, _ = pose_of(make_hand({"ring": 1, "pinky": 1, "thumb": 1}))
+    assert pose == Pose.NONE
+
+
+def test_pinch_index():
+    pose, f = pose_of(make_hand(pinch="index", curl={"ring": 1, "pinky": 1}))
+    assert f.pinch_index < CFG.pinch_on_ratio
+    assert pose == Pose.PINCH
+
+
+def test_pinch_two():
+    pose, f = pose_of(make_hand(pinch="two", curl={"ring": 1, "pinky": 1}))
+    assert f.pinch_index < CFG.pinch_on_ratio and f.pinch_middle < CFG.pinch_middle_on_ratio
+    assert pose == Pose.PINCH_TWO
+
+
+def test_pinch_with_middle_near_thumb_but_apart_from_index_is_single_pinch():
+    """Regression: a curled middle finger touching the thumb must not become a secondary click."""
+    hand = make_hand(pinch="index", curl={"ring": 1, "pinky": 1})
+    f = compute_features(hand, CFG)
+    f.pinch_middle = 0.2          # middle tip near the thumb...
+    f.index_middle_gap = 1.0      # ...but far from the index tip
+    assert classify(f, True, True, CFG) == Pose.PINCH
+
+
+def test_fist_with_thumb_over_fingers_is_not_a_pinch():
+    """Regression: curled index tip touches the thumb in a fist."""
+    hand = make_hand(FIST)
+    f = compute_features(hand, CFG)
+    assert f.index_reach < CFG.pinch_min_index_reach
+    assert classify(f, True, False, CFG) == Pose.FIST
+
+
+def test_features_are_scale_invariant():
+    """Same pose near (big) and far (small) from the camera gives the same ratios."""
+    a = compute_features(make_hand(pinch="index", scale=1.0), CFG)
+    b = compute_features(make_hand(pinch="index", scale=0.4), CFG)
+    assert a.pinch_index == pytest.approx(b.pinch_index, rel=1e-6)
+    assert a.bends["index"] == pytest.approx(b.bends["index"], rel=1e-6)
+
+
+def test_noisy_landmarks_still_classified():
+    rng = np.random.default_rng(0)
+    results = [pose_of(make_hand(POINT, noise=0.0015, rng=rng))[0] for _ in range(50)]
+    assert results.count(Pose.POINT) >= 45
+
+
+def test_pinch_latch_hysteresis():
+    latch = PinchLatch(0.30, 0.42)
+    seq = [0.5, 0.35, 0.29, 0.35, 0.40, 0.43, 0.31, 0.25]
+    out = [latch.update(r) for r in seq]
+    assert out == [False, False, True, True, True, False, False, True]
+
+
+def test_stabilizer_requires_consecutive_frames():
+    st = PoseStabilizer(stable_frames=3, window=10)
+    assert st.update(Pose.POINT)[0] == Pose.NONE
+    assert st.update(Pose.POINT)[0] == Pose.NONE
+    assert st.update(Pose.POINT)[0] == Pose.POINT
+    # A single glitch frame does not change the reported pose.
+    assert st.update(Pose.FIST)[0] == Pose.POINT
+    assert st.update(Pose.POINT)[0] == Pose.POINT
+    pose, conf = st.update(Pose.POINT, quality=0.5)
+    assert pose == Pose.POINT and 0 < conf < 0.5

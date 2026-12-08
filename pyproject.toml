@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spatial-gesture-control"
+version = "0.1.0"
+description = "Spatial hand gesture control for macOS (Phase 1: hand tracking)"
+requires-python = ">=3.9"
+
+[project.scripts]
+gesture-control = "gesture_control.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

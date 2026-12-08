@@ -1,0 +1,142 @@
+# Development log
+
+## 2026-12-08: Phase 1, hand tracking prototype
+
+### Context
+* Read the Notion project page (text and GIFs). Requirements and open questions:
+  `docs/REQUIREMENTS.md`.
+* The MacBook was not connected to the development session, so its hardware, macOS,
+  Python, camera and permissions could not be inspected directly. `scripts/inspect_mac.sh`
+  collects that information (read only) and `./run.sh --doctor` checks the camera.
+* Development and testing happened in a Linux cloud container without a camera.
+
+### Technical decisions
+* **MediaPipe Tasks HandLandmarker** (VIDEO mode). MediaPipe 1.x removed the old
+  `mp.solutions.hands` API, so the code uses the Tasks API, which works on 0.10.x and 1.x.
+  Runs on device; the 7.5 MB model ships in `models/`.
+* **Mirrored frames.** MediaPipe's left/right labels assume a selfie view; mirroring also
+  makes on screen movement match hand movement.
+* **3D world landmarks for features.** Finger bend angles and distance ratios (divided by
+  palm size) are independent of camera distance.
+* **Robust pinch = max(3D ratio, 2D ratio).** A real pinch is close in both views.
+* **Pinch hysteresis** (on 0.30, off 0.42) prevents flicker at the threshold.
+* **Temporal stabilizer.** A pose must persist for 3 frames (about 0.1 s at 30 fps) before it
+  is reported; single glitch frames are ignored. Confidence = recent agreement x detector score.
+* **One Euro filter** for positions: heavy smoothing when still (no jitter), light when
+  moving fast (little lag).
+* **Tracks by position, not by label.** Hand ids follow the nearest palm; the left/right label
+  is a running vote, so one frame label flips are absorbed.
+* **Landmark only recordings** (JSONL) for tuning and regression tests without storing video.
+* Python 3.9 compatible (macOS's built in Python) through `from __future__ import annotations`
+  and `tomli` on Python versions older than 3.11.
+
+### Tests and results
+* 29 automated tests, passing on Python 3.9, 3.11 and 3.13.
+* Real detector on four real hand photos (MediaPipe sample images):
+  * pointing hand: `POINT`; peace sign: no pose (correct, it must not count as POINT);
+    thumbs up: `FIST` (fingers curled; thumb state shown separately);
+    two raised hands: both detected with the correct left/right labels and "back" orientation.
+* Moving real hand video (photo sliding across a 720p canvas for 2 s, then still):
+  detected in 90/90 frames, one identity throughout, measured speed 240 px/s against 240 true,
+  speed back to zero about 0.3 s after stopping, fingertip jitter 2.2 px raw versus 0.7 px
+  smoothed. Pose `POINT` in 88/90 frames (the first 2 frames are the stabilizer delay).
+* Inference in the container: about 30 to 35 ms per frame on a shared x86 CPU. Apple Silicon
+  is expected to be much faster; to be measured with `--doctor`.
+
+### Problems found and fixed
+1. **False pinch from depth error.** On a raised hand with the thumb folded under,
+   MediaPipe's 3D estimate put the thumb tip near the index tip in video mode (ratio 0.27).
+   Fix: a pinch must be close in both 3D and image space.
+2. **Secondary click conflict.** With the index pointing and the other fingers curled, the
+   thumb rests on the middle finger (thumb to middle ratio 0.29), which, combined with an
+   index pinch, would read as a secondary click. Fix: `PINCH_TWO` also requires the index and
+   middle tips to be together (`pinch_two_max_gap`).
+3. **Fist read as pinch.** In a fist with the thumb over the fingers, the curled index tip
+   touches the thumb. Index reach (tip to wrist / palm size) separates them clearly: fist
+   0.8 to 0.9 versus pinch about 1.4 versus open about 1.9. Fix: `pinch_min_index_reach = 1.1`.
+4. **HUD overlap on small inputs.** Small frames are scaled up before drawing.
+5. **Duplicate OpenCV.** MediaPipe pulls in `opencv-contrib-python`; requiring
+   `opencv-python` as well would install two copies of `cv2`. Now only the contrib build.
+
+### Known limitations
+* Not yet run on the real Mac camera: lighting, distance, motion blur and real latency are
+  untested.
+* Palm orientation and left/right are verified on still photos and synthetic hands only;
+  the manual checklist (docs/TESTING.md) confirms them live.
+* Thresholds come from a handful of images; they will need tuning on your hands and recordings.
+* The thumb state is unreliable when the thumb points at the camera (foreshortening).
+* Crossing hands can swap ids (to be measured).
+* No system actions yet, by design.
+
+### Next
+1. Run `inspect_mac.sh`, `setup_mac.sh`, `--doctor` and the Phase 1 checklist on the Mac.
+2. Tune thresholds from recordings.
+3. Answer the open questions in `docs/REQUIREMENTS.md`, then start Phase 2 with the
+   emergency stop and a safety gate first, then cursor control.
+
+## 2026-12-08: Mac environment received
+
+Report from `scripts/inspect_mac.sh`:
+* MacBook Air (Mac14,2), Apple M2, 8 cores (4 performance, 4 efficiency), 16 GB, arm64 native
+* macOS 26.6.2 (25G83), 47% memory free
+* Built in display 2560 x 1664 Retina (cursor coordinates in Phase 2 use points, not pixels)
+* Cameras: FaceTime HD Camera, plus an iPhone available as a Continuity Camera
+* Python 3.13.7 from Homebrew; Command Line Tools, Homebrew 4.6.11, git, VS Code present
+* Terminal: Apple Terminal (it receives the camera, and later Accessibility, permission)
+
+Assessment:
+* The M2 is well suited: MediaPipe runs on the CPU (XNNPACK), expected well under 20 ms per
+  frame, so 30 fps camera rate is the limit, not the model. 16 GB is plenty.
+* No system installs needed: `setup_mac.sh` uses Homebrew Python 3.13 in a project `.venv`.
+  Python 3.13 needs MediaPipe 0.10.30 or newer, which pip selects automatically.
+* Risk: with the iPhone nearby, macOS can list the iPhone as a camera, and index 0 may not be
+  the FaceTime camera. Added `./run.sh --list-cameras`, which lists working indices and saves
+  one still per camera to `reports/` so the right one can be chosen in `config/local.toml`.
+* Air has no fan: long sessions may throttle. Watch the fps readout during long tests.
+
+## 2026-12-08: first run on the Mac
+
+`./run.sh --doctor` on the MacBook Air M2 (macOS 26.6.2, Python 3.13.7, MediaPipe 1.3.0,
+OpenCV 5.1.0): all checks passed. Camera 0 delivered 1280x720.
+* Camera measured about 14 fps. Likely low light (macOS halves the frame rate to expose
+  longer) plus warm up time included in the measurement. Doctor now warms up 1 s, measures
+  3 s and explains low fps.
+* Inference 26 ms per frame on an empty frame (palm search every frame, the slowest path).
+  Fast enough for 30 fps; to be measured with a hand in view in the live debugger.
+* MediaPipe 1.3 prints an "engine already exists" error and INFO lines at start; harmless.
+  Now silenced through GLOG_minloglevel / TF_CPP_MIN_LOG_LEVEL.
+* `--list-cameras` was not found: the Mac still had the first zip. Re-unzip needed.
+
+* Privacy: `--list-cameras` no longer saves camera stills by default (user preference).
+  Stills only with the explicit `--snapshots` flag. Camera check skipped on the Mac;
+  camera 0 confirmed working by `--doctor`.
+
+
+## 2026-12-08: first live session on the Mac, and fixes
+
+Session summary (541 frames, about 45 s, hands in 425 frames):
+* 12 fps wall clock, inference mean 43 ms (p95 63 ms)
+* poses: none 283, pinch_two 84, pinch 34, fist 29. **POINT and OPEN PALM never recognized**
+  although the user made them; pinch_two (secondary click) far too frequent.
+* "jitter" 78 px raw / 40 px smoothed.
+
+Diagnosis and fixes:
+1. **Finger extension rule was wrong for real hands.** Breaking bends down per joint on
+   real photos: the middle joint (PIP) separates cleanly (straight 2 to 36 deg, curled 72 to
+   107 deg), while relaxed open hands bend 30 to 40 deg at the knuckles and the fingertip
+   joint estimate jumps up to 51 deg on straight fingers. The summed rule pushed real open
+   hands to "partial". Now: extended if PIP <= 45, curled if PIP >= 65. The open hand photo
+   that was "none" is now OPEN PALM; point, fist and peace sign unchanged. Regression tests
+   added for relaxed hands.
+2. **Secondary pinch too loose.** A natural pinch brings the middle finger close. Thumb to
+   middle now needs < 0.30 (was 0.36) and index to middle gap < 0.35 (was 0.45). To be
+   verified on the next recording.
+3. **Jitter metric measured movement.** Now only counted while the hand is still
+   (speed < 0.05 frame widths/s); the HUD asks to hold still to measure.
+4. **Speed.** Frames are downscaled to 640 px wide before detection (the model works at about
+   200 px anyway); the glow is blurred on a small patch instead of the whole frame;
+   optional GPU delegate (`[tracker] delegate = "gpu"`, falls back to CPU); the doctor
+   now times both. Summary shows a frame time breakdown (inference, drawing, camera wait).
+5. **Log noise.** Native stderr is muted while MediaPipe loads (env vars did not work).
+6. New `--analyze FILE.jsonl` prints a text summary and per second timeline of a recording
+   (numbers only), so recordings can be diagnosed without sending the file.

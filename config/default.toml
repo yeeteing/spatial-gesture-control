@@ -1,0 +1,50 @@
+# Spatial Gesture Control: configuration
+# Copy this file to config/local.toml and edit that copy; local.toml overrides
+# these values and is the place for your personal tuning.
+# All distances in the [pose] section are ratios relative to palm size
+# (wrist to middle finger knuckle), so they do not depend on camera distance.
+
+[camera]
+index = 0            # 0 = built in FaceTime camera. External cameras get 1, 2, ...
+width = 1280
+height = 720
+fps = 30
+mirror = true        # selfie view; MediaPipe handedness assumes a mirrored image
+
+[tracker]
+model_path = "models/hand_landmarker.task"
+max_hands = 2
+min_detection_confidence = 0.6   # raise if phantom hands appear, lower in dim light
+min_presence_confidence = 0.5
+min_tracking_confidence = 0.5
+match_max_distance = 0.25        # max palm movement (fraction of frame) to keep a hand's identity
+lost_grace_s = 0.30              # how long a hand may vanish before its state is reset
+input_width = 640                # frames are downscaled to this width before detection (speed)
+delegate = "cpu"                 # "cpu" or "gpu" (falls back to cpu if gpu is unavailable)
+
+[smoothing]
+# One Euro filter (Casiez et al. 2012) applied to positions in normalized coordinates.
+# min_cutoff: lower = less jitter when still, more lag. beta: higher = less lag when moving fast.
+min_cutoff = 1.0
+beta = 4.0
+d_cutoff = 1.0
+velocity_alpha = 0.35            # EMA weight for hand velocity (0..1, higher = more responsive)
+
+[pose]
+finger_extended_max_pip_deg = 45.0     # middle joint (PIP) bend below this = finger extended
+finger_curled_min_pip_deg = 65.0       # PIP bend above this = finger curled
+thumb_extended_max_bend_deg = 45.0
+pinch_on_ratio = 0.30                  # thumb to index tip distance that starts a pinch
+pinch_off_ratio = 0.42                 # distance that ends it (hysteresis prevents flicker)
+pinch_middle_on_ratio = 0.30           # thumb to middle tip, for the two finger (secondary) pinch
+pinch_middle_off_ratio = 0.42
+pinch_two_max_gap = 0.35               # secondary pinch needs index and middle tips together
+pinch_min_index_reach = 1.1            # index tip to wrist; below this it is a fist, not a pinch
+stable_frames = 3                      # frames a pose must persist before it is reported
+confidence_window = 15                 # frames used to compute pose confidence
+palm_facing_threshold = 0.5            # |normal z| above this = palm/back facing camera
+
+[debug]
+show_window = true
+jitter_window = 30
+window_name = "Spatial Gesture Control | Phase 1"
