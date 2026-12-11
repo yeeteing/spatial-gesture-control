@@ -240,3 +240,12 @@ held 0.7 s to activate, the proposed defaults, pyobjc in .venv and Accessibility
 * Default mode is dry run; --live for the real mouse; replays never go live.
 Not yet: the on screen glow at the real cursor (needs a transparent overlay window; Phase 5).
 Tests: 49 pass. Quartz code is untested here (Linux); first live run on the Mac pending.
+
+## 2026-12-11 First Phase 2 run on the Mac
+21 fps, inference 8 ms, drawing 18.7 ms (largest share). Poses: open_palm 218,
+pinch_two 39, fist 5, no point or pinch frames; 3 control actions. Likely cause of the
+pinch_two frames: the third calibration wrote pinch_middle_on_ratio 0.79 and
+pinch_two_max_gap 0.57 (its single pinch was an OK sign with the middle finger far away),
+so an everyday pinch with a curled middle finger reads as a three finger pinch. Calibration
+now keeps those thresholds close to the measured three finger pinch and caps them at 0.5
+and 0.45. Waiting for the user's description and a recording to confirm.

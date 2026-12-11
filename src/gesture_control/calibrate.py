@@ -60,6 +60,10 @@ def pick_hand(hands: List[RawHand]) -> Optional[RawHand]:
     return max(hands, key=_area) if hands else None
 
 
+MAX_PINCH_MIDDLE_ON = 0.5     # upper bounds for calibrated three finger pinch thresholds
+MAX_PINCH_TWO_GAP = 0.45
+
+
 def _flip(h: RawHand) -> RawHand:
     return RawHand(h.landmarks, h.world, "Left" if h.handedness == "Right" else "Right",
                    h.handedness_score, h.image_size)
@@ -273,11 +277,16 @@ def analyze_calibration(samples: Dict[str, List[Tuple[float, RawHand]]], base: A
     p1_lo = _p(col(["pinch"], "pinch_middle"), 20)
     if p2_hi < p1_lo:
         d = p1_lo - p2_hi
-        sugg["pose"]["pinch_middle_on_ratio"] = round(p2_hi + 0.35 * d, 3)
-        sugg["pose"]["pinch_middle_off_ratio"] = round(p2_hi + 0.6 * d, 3)
+        # Stay close to the measured three finger pinch: the calibration's single pinch is an
+        # OK sign (middle finger far away), but everyday pinches often curl the middle finger
+        # near the thumb. A loose threshold (0.79 in the third calibration) turned them into
+        # secondary clicks in the first Phase 2 run.
+        on = min(p2_hi + 0.1 * d, MAX_PINCH_MIDDLE_ON)
+        sugg["pose"]["pinch_middle_on_ratio"] = round(on, 3)
+        sugg["pose"]["pinch_middle_off_ratio"] = round(on + 0.08, 3)
         g = _p(col(["pinch_two"], "index_middle_gap"), 90)
         if not np.isnan(g):
-            sugg["pose"]["pinch_two_max_gap"] = round(g * 1.2, 3)
+            sugg["pose"]["pinch_two_max_gap"] = round(min(g * 1.1, MAX_PINCH_TWO_GAP), 3)
     elif not np.isnan(p2_hi):
         warn.append(f"single and two finger pinch overlap on thumb to middle distance ({p2_hi:.2f} vs {p1_lo:.2f})")
 
