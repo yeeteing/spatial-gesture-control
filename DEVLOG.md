@@ -181,3 +181,15 @@ Changes:
    to a Retina window is a likely cause of the 80 ms frame gap.
 4. Tests: calibration detects swapped labels and leaves correct ones alone; suggested
    thresholds separate the synthetic poses; timing and save/load round trip. 35 tests.
+
+## 2026-12-11 Calibration safeguards
+First live calibration report showed three problems:
+* Step 1 (right palm) captured 0 frames: the timer started before the hand was up.
+  Now the calibration waits ("RAISE YOUR RIGHT HAND TO START") until a hand is seen.
+* The single pinch never closed in view (pinch ratio median 0.42). Prompt changed to the
+  OK sign: thumb and index tips touching, other fingers open, tips visible.
+* Two finger pinch suggestions turned single pinches into secondary clicks (11% to 2%).
+  Each threshold group (finger bend, pinch, reach, two finger pinch) is now applied only
+  if no prompted step drops more than 5 points and the total does not drop. Rejected
+  groups are listed in the report. Handedness and palm facing inversions are always kept.
+Tests: 37 pass (new: waits for hand; rejects settings that make a step worse).

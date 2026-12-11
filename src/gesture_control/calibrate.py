@@ -42,8 +42,8 @@ STEPS: List[Step] = [
     Step("right_back", "RIGHT hand open, BACK of the hand facing the camera", "Right", "back", Pose.OPEN_PALM),
     Step("left_palm", "LEFT hand open, PALM facing the camera", "Left", "palm", Pose.OPEN_PALM),
     Step("point", "RIGHT hand: point up with the index finger", "Right", None, Pose.POINT),
-    Step("pinch", "RIGHT hand: touch thumb and index tips (other fingers loose)", "Right", None, Pose.PINCH),
-    Step("pinch_two", "RIGHT hand: touch thumb to index AND middle tips", "Right", None, Pose.PINCH_TWO),
+    Step("pinch", "RIGHT hand: OK sign, thumb+index tips touching, other fingers open", "Right", None, Pose.PINCH),
+    Step("pinch_two", "RIGHT hand: thumb touching index AND middle tips, tips visible", "Right", None, Pose.PINCH_TWO),
     Step("fist", "RIGHT hand: make a fist", "Right", None, Pose.FIST),
     Step("relaxed", "RIGHT hand: relaxed and loose, not a gesture", "Right", None, None),
 ]
@@ -67,8 +67,12 @@ def _flip(h: RawHand) -> RawHand:
 class Calibrator:
     """Time driven step sequencer that collects the hand seen during each capture window."""
 
-    def __init__(self, steps: List[Step] = STEPS, ready_s: float = 2.5, capture_s: float = 3.0):
+    def __init__(self, steps: List[Step] = STEPS, ready_s: float = 2.5, capture_s: float = 3.0,
+                 wait_for_hand: bool = True):
         self.steps, self.ready_s, self.capture_s = steps, ready_s, capture_s
+        # The first step only starts once a hand is in view (in the first live calibration the
+        # first step ran out before the user was ready and captured nothing).
+        self.wait_for_hand = wait_for_hand
         self.samples: Dict[str, List[Tuple[float, RawHand]]] = {s.key: [] for s in steps}
         self.t0: Optional[float] = None
 
@@ -78,6 +82,9 @@ class Calibrator:
 
     def state(self, t: float) -> dict:
         if self.t0 is None:
+            if self.wait_for_hand:
+                return {"done": False, "index": 0, "step": self.steps[0], "phase": "waiting",
+                        "remaining": 0.0, "progress": 0.0}
             self.t0 = t
         el = t - self.t0
         per = self.ready_s + self.capture_s
@@ -91,6 +98,8 @@ class Calibrator:
                 "remaining": remaining, "progress": el / self.total_s}
 
     def update(self, t: float, hands: List[RawHand]) -> dict:
+        if self.t0 is None and self.wait_for_hand and hands:
+            self.t0 = t
         st = self.state(t)
         if not st["done"] and st["phase"] == "capture":
             h = pick_hand(hands)
@@ -261,12 +270,38 @@ def analyze_calibration(samples: Dict[str, List[Tuple[float, RawHand]]], base: A
     elif not np.isnan(p2_hi):
         warn.append(f"single and two finger pinch overlap on thumb to middle distance ({p2_hi:.2f} vs {p1_lo:.2f})")
 
-    # 4. Recognition before and after.
+    # 4. Keep a threshold group only if it makes no prompted step worse (more than 5 points).
+    # Inversions are ground truth and always kept. In the first live calibration, the
+    # two finger pinch settings turned most single pinches into secondary clicks (11% -> 2%).
+    groups = {
+        "finger bend": ("finger_extended_max_pip_deg", "finger_curled_min_pip_deg"),
+        "pinch": ("pinch_on_ratio", "pinch_off_ratio"),
+        "pinch reach": ("pinch_min_index_reach",),
+        "two finger pinch": ("pinch_middle_on_ratio", "pinch_middle_off_ratio", "pinch_two_max_gap"),
+    }
     after = copy.deepcopy(base)
-    for section, values in sugg.items():
+    after.tracker.invert_handedness = sugg["tracker"]["invert_handedness"]
+    after.pose.invert_palm_facing = sugg["pose"]["invert_palm_facing"]
+    before_r = _recognition(samples, base)
+    current = _recognition(samples, after)
+    for name, keys in groups.items():
+        values = {k: sugg["pose"][k] for k in keys if k in sugg["pose"]}
+        if not values:
+            continue
+        trial = copy.deepcopy(after)
         for k, v in values.items():
-            setattr(getattr(after, section), k, v)
-    before_r, after_r = _recognition(samples, base), _recognition(samples, after)
+            setattr(trial.pose, k, v)
+        r = _recognition(samples, trial)
+        deltas = [r[k] - current[k] for k in r]
+        if min(deltas) >= -0.05 and sum(deltas) >= 0:
+            after, current = trial, r
+        else:
+            worst = min(r, key=lambda k: r[k] - current[k])
+            warn.append(f"{name} settings not applied: they would lower '{worst}' "
+                        f"from {current[worst]:.0%} to {r[worst]:.0%}")
+            for k in values:
+                del sugg["pose"][k]
+    after_r = current
     lines.append("\nrecognized as prompted   before -> after calibration")
     for s in STEPS:
         if s.key in before_r:
@@ -317,10 +352,12 @@ def run_calibration(cfg: AppConfig, source, detector, show_window: bool = True) 
             H, W = vis.shape[:2]
             step = st["step"]
             capturing = st["phase"] == "capture"
+            waiting = st["phase"] == "waiting"
             _panel(vis, 40, H - 150, W - 80, 120, 0.8)
-            _text(vis, f"STEP {st['index'] + 1}/{len(STEPS)}   " + ("HOLD IT" if capturing else "GET READY"),
-                  60, H - 115, GREEN if capturing else AMBER, 0.8, 2)
-            _text(vis, step.prompt, 60, H - 75, WHITE, 0.9, 2)
+            head = "RAISE YOUR RIGHT HAND TO START" if waiting else (
+                f"STEP {st['index'] + 1}/{len(STEPS)}   " + ("HOLD IT" if capturing else "GET READY"))
+            _text(vis, head, 60, H - 115, GREEN if capturing else AMBER, 0.8, 2)
+            _text(vis, ("first: " if waiting else "") + step.prompt, 60, H - 75, WHITE, 0.9, 2)
             _text(vis, f"{st['remaining']:.1f} s   hand seen: {'yes' if raw else 'NO'}", 60, H - 42,
                   GREEN if raw else AMBER, 0.6, 1)
             cv2.rectangle(vis, (40, H - 28), (40 + int((W - 80) * st["progress"]), H - 24), GREEN, -1)

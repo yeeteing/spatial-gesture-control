@@ -68,3 +68,27 @@ def test_calibrator_timing_and_roundtrip(tmp_path):
     write_calibration({"tracker": {"invert_handedness": True}, "pose": {"pinch_on_ratio": 0.25}}, out)
     text = out.read_text()
     assert "invert_handedness = true" in text and "pinch_on_ratio = 0.25" in text
+
+
+def test_waits_for_hand_before_first_step():
+    cal = Calibrator(ready_s=1.0, capture_s=1.0)
+    hand = make_hand(OPEN)
+    for i in range(30):  # 3 s without a hand: nothing starts
+        assert cal.update(i * 0.1, [])["phase"] == "waiting"
+    st = cal.update(3.0, [hand])
+    assert st["phase"] == "ready" and st["index"] == 0
+
+
+def test_rejects_settings_that_make_a_step_worse():
+    """Regression from the first live calibration: a 'pinch' step whose fingers never
+    closed must not let two finger pinch settings swallow the single pinch."""
+    samples = fake_session(swap_labels=False)
+    rng = np.random.default_rng(5)
+    # single pinch that only half closes and keeps the middle finger near the thumb
+    samples["pinch"] = [(i / 30, make_hand(pinch="two", noise=0.0008, rng=rng)) for i in range(20)]
+    report, sugg = analyze_calibration(samples, AppConfig())
+    after = report.split("before -> after")[1]
+    for line in after.splitlines()[1:]:
+        if "->" in line:
+            b, a = (int(x.strip().rstrip("%")) for x in line.split()[1:4:2])
+            assert a >= b - 5, line
