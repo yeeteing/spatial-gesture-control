@@ -197,3 +197,25 @@ Follow up: re-analysis on the Mac still showed pinch 2% -> 2%. Cause: the baseli
 loaded with the previous config/calibration.toml, so "before" already had the harmful two
 finger pinch values. Calibration and --analyze-calibration now load the baseline without
 calibration.toml (load_config(include_calibration=False)). Tests: 38 pass.
+
+## 2026-12-11 Second live calibration, analyzed from the recordings
+The user pushed both calibration recordings (landmarks only) to recordings/.
+* Labels: the right hand is labeled "Left" in 90 to 100% of frames and the left hand
+  "Right" in 91 to 100%, in both sessions. The swap is real; the earlier "10% match"
+  only looked odd because 7 of 8 steps use the right hand. invert_handedness now defaults
+  to true, and the report shows the match per hand and requires both hands to agree.
+* Facing: with corrected labels, right palm and right back are correct (100%, 81%), so no
+  facing inversion. Session 1 said the opposite only because its steps were shifted (the
+  timer started before the hand was up). A finger curl check (fingers bend toward the
+  palm) agrees with the label based normal in every step, including left_palm, which
+  suggests the back of the left hand was shown there.
+* Point 40%: the hand was still open for the first two thirds of the capture; the last
+  third is clean POINT. Get ready time raised from 2.5 s to 4 s.
+* Two finger pinch 0%: the hand was curled like a fist with the thumb on the curled
+  fingers (reach 0.8). Prompt rewritten: OK sign plus the middle tip.
+* Relaxed 41%: the relaxed hand rested the thumb tip on the index tip (ratio 0.13 to 0.2)
+  with the middle half bent. Geometrically a pinch. Not changed in Phase 1; for Phase 2
+  a click should require a quick closing motion and active control (see REQUIREMENTS).
+* Re-analysis of session 1 with the safeguard: two finger pinch settings are now rejected
+  ("would lower 'pinch' from 11% to 2%").
+config/calibration.toml is per machine and is now gitignored. Tests: 38 pass.

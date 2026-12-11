@@ -59,6 +59,10 @@ What the GIFs show (checked frame by frame):
    frontmost app. Which apps besides Blender matter to you?
 9. **Lowering one hand.** If one of two hands drops (to grab a coffee), should control stay
    active for the remaining hand? Proposal: deactivate only when no hand is raised for 1.5 s.
+10. **Accidental pinch from a relaxed hand.** In calibration, a relaxed hand rested the thumb
+    tip on the index tip, which looks exactly like a pinch. Proposal: a click needs a quick
+    close (thumb and index going from apart to touching within about 250 ms) while control
+    is active; slowly drifting together never clicks.
 
 ## Non functional requirements
 

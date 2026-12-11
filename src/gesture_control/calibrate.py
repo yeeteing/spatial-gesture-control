@@ -40,10 +40,11 @@ class Step:
 STEPS: List[Step] = [
     Step("right_palm", "RIGHT hand open, PALM facing the camera", "Right", "palm", Pose.OPEN_PALM),
     Step("right_back", "RIGHT hand open, BACK of the hand facing the camera", "Right", "back", Pose.OPEN_PALM),
-    Step("left_palm", "LEFT hand open, PALM facing the camera", "Left", "palm", Pose.OPEN_PALM),
-    Step("point", "RIGHT hand: point up with the index finger", "Right", None, Pose.POINT),
+    Step("left_palm", "LEFT hand open, PALM (inside) facing the camera", "Left", "palm", Pose.OPEN_PALM),
+    Step("point", "RIGHT hand: point up with the index finger, others curled", "Right", None, Pose.POINT),
     Step("pinch", "RIGHT hand: OK sign, thumb+index tips touching, other fingers open", "Right", None, Pose.PINCH),
-    Step("pinch_two", "RIGHT hand: thumb touching index AND middle tips, tips visible", "Right", None, Pose.PINCH_TWO),
+    Step("pinch_two", "RIGHT hand: OK sign plus middle tip: thumb, index, middle tips together, ring+pinky open",
+         "Right", None, Pose.PINCH_TWO),
     Step("fist", "RIGHT hand: make a fist", "Right", None, Pose.FIST),
     Step("relaxed", "RIGHT hand: relaxed and loose, not a gesture", "Right", None, None),
 ]
@@ -67,7 +68,9 @@ def _flip(h: RawHand) -> RawHand:
 class Calibrator:
     """Time driven step sequencer that collects the hand seen during each capture window."""
 
-    def __init__(self, steps: List[Step] = STEPS, ready_s: float = 2.5, capture_s: float = 3.0,
+    # ready_s 4: with 2.5 s the second live calibration caught the hand still changing
+    # pose for the first two thirds of the 'point' capture.
+    def __init__(self, steps: List[Step] = STEPS, ready_s: float = 4.0, capture_s: float = 3.0,
                  wait_for_hand: bool = True):
         self.steps, self.ready_s, self.capture_s = steps, ready_s, capture_s
         # The first step only starts once a hand is in view (in the first live calibration the
@@ -164,21 +167,29 @@ def analyze_calibration(samples: Dict[str, List[Tuple[float, RawHand]]], base: A
         warn.append(f"too few frames (hand not seen) for: {', '.join(missing)}")
 
     # 1. Left/right labels, using the raw detector labels.
-    agree = total = 0
-    for s in STEPS:
-        for _, h in samples.get(s.key, []):
-            total += 1
-            agree += h.handedness == s.hand
+    # Each hand is weighted equally (most steps use the right hand), and both hands must
+    # show the same swap before labels are inverted.
+    per_hand = {}
+    for hand_name in ("Right", "Left"):
+        a = n = 0
+        for s in STEPS:
+            if s.hand != hand_name:
+                continue
+            for _, h in samples.get(s.key, []):
+                n += 1
+                a += h.handedness == s.hand
+        if n:
+            per_hand[hand_name] = a / n
     invert_hand = base.tracker.invert_handedness
-    if total:
-        share = agree / total
-        lines.append(f"left/right       detector label matches the prompted hand in {share:.0%} of frames")
-        if share < 0.3:
+    if per_hand:
+        lines.append("left/right       detector label matches the prompted hand: "
+                     + ", ".join(f"{k.lower()} hand {v:.0%}" for k, v in per_hand.items()))
+        if all(v < 0.3 for v in per_hand.values()):
             invert_hand = True
-        elif share > 0.7:
+        elif all(v > 0.7 for v in per_hand.values()):
             invert_hand = False
         else:
-            warn.append("left/right labels inconsistent; not changed")
+            warn.append("left/right labels inconsistent between hands; not changed")
     sugg["tracker"]["invert_handedness"] = bool(invert_hand)
     fixed = {k: [(t, _flip(h) if invert_hand else h) for t, h in rows] for k, rows in samples.items()}
 
