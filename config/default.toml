@@ -50,4 +50,25 @@ palm_facing_threshold = 0.5            # |normal z| above this = palm/back facin
 show_window = true
 jitter_window = 30
 display_width = 960       # window is shown at this width (drawing a full size Retina window is slow)
-window_name = "Spatial Gesture Control | Phase 1"
+window_name = "Spatial Gesture Control"
+
+[control]
+# Phase 2: cursor and clicks. "dry_run" shows what would happen on the HUD without touching
+# the mouse; "live" moves the real cursor (needs Accessibility permission for the terminal).
+# ./run.sh --live overrides this for one run.
+mode = "dry_run"
+activate_hold_s = 0.7          # hold an open palm (facing the camera, still) this long to activate
+activate_max_speed = 0.15      # palm must move slower than this (frame widths per second)
+deactivate_after_s = 1.5       # no raised hand for this long: deactivate
+lowered_y = 0.92               # a palm below this height (0 top, 1 bottom) counts as lowered
+gain_min = 1.2                 # cursor speed: screen widths per frame width of hand motion, slow
+gain_max = 3.5                 # ... when the hand moves fast (pointer acceleration)
+accel_speed = 0.8              # palm speed at which gain_max is reached
+deadzone = 0.002               # ignore palm motion smaller than this (jitter)
+click_freeze_s = 0.25          # cursor holds still at the start of a pinch so the click does not drift
+quick_close_s = 0.6            # a pinch counts only if the fingers were apart within this time
+pinch_open_ratio = 0.6         # ... clearly apart: thumb to index distance over palm size, 2+ frames
+hold_to_grab_s = 1.0           # pinch held this long: mouse down (grab); release to drop
+double_click_s = 0.6           # next pinch starts within this time after a click: double click
+double_click_max_move_px = 15.0
+emergency_hotkey = "ctrl+alt+cmd"   # hold Control+Option+Command: emergency stop (again to resume)

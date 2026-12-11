@@ -39,6 +39,10 @@ class Stats:
     show_help: bool = False
     show_skeleton: bool = True
     extra: Dict[str, str] = field(default_factory=dict)
+    control_mode: str = "off"         # off | dry_run | live
+    control_state: str = "inactive"
+    control_progress: float = 0.0
+    control_log: List[str] = field(default_factory=list)
 
 
 def _panel(img: np.ndarray, x: int, y: int, w: int, h: int, alpha: float = 0.62) -> None:
@@ -151,7 +155,37 @@ def draw_hand_panel(img, hand: TrackedHand, x: int, y: int, cfg: AppConfig) -> i
 
 
 HELP = ["q / Esc  quit", "space    pause", "k        toggle skeleton", "s        save snapshot",
-        "h        toggle help"]
+        "x        emergency stop / resume", "h        toggle help"]
+
+
+
+def draw_control(out: np.ndarray, stats: Stats) -> None:
+    """Top center status indicator (a preview of the Phase 5 indicator) and action log."""
+    W = out.shape[1]
+    color = {"active": GREEN, "deactivating": AMBER, "inactive": GREY, "stopped": RED}.get(stats.control_state, GREY)
+    mode = {"live": "LIVE", "dry_run": "DRY RUN (no clicks)"}.get(stats.control_mode, "")
+    title = stats.control_state.upper()
+    hint = {"inactive": "hold an open palm still to activate",
+            "deactivating": "raise a hand to stay active",
+            "stopped": "emergency stop: x or the hotkey resumes",
+            "active": "point to move, pinch to click"}.get(stats.control_state, "")
+    w = 340
+    x0 = max(W // 2 - w // 2, 475)   # clear of the status panel on the left
+    _panel(out, x0, 10, w, 62, 0.7)
+    cv2.circle(out, (x0 + 22, 32), 8, color, -1, cv2.LINE_AA)
+    if stats.control_state == "active":
+        _glow(out, (x0 + 22, 32), color, 12)
+    _text(out, title, x0 + 40, 38, color, 0.7, 2)
+    _text(out, mode, x0 + 40 + 16 * len(title), 38, CYAN if stats.control_mode == "live" else WHITE, 0.45)
+    _text(out, hint, x0 + 14, 62, WHITE, 0.42)
+    if stats.control_progress > 0:
+        cv2.rectangle(out, (x0, 70), (x0 + int(w * stats.control_progress), 73), color, -1)
+    if stats.control_log:
+        lines = stats.control_log[-4:]
+        _panel(out, x0, 80, w, 18 * len(lines) + 10, 0.55)
+        for i, line in enumerate(lines):
+            _text(out, line, x0 + 14, 97 + 18 * i, WHITE if i == len(lines) - 1 else GREY, 0.42)
+
 
 
 def render(img: np.ndarray, hands: List[TrackedHand], stats: Stats, cfg: AppConfig) -> np.ndarray:
@@ -166,15 +200,19 @@ def render(img: np.ndarray, hands: List[TrackedHand], stats: Stats, cfg: AppConf
         draw_hand(out, hand, stats.show_skeleton)
     W = out.shape[1]
     # Status bar.
-    _panel(out, 10, 10, 470, 54)
-    _text(out, "SPATIAL GESTURE CONTROL  //  PHASE 1", 20, 31, CYAN, 0.55, 1)
+    _panel(out, 10, 10, 455, 54)
+    _text(out, "SPATIAL GESTURE CONTROL  //  PHASE " + ("2" if stats.control_mode != "off" else "1"),
+          20, 31, CYAN, 0.55, 1)
     status = f"{stats.fps:4.1f} fps   infer {stats.infer_ms:4.1f} ms   hands {len(hands)}   {stats.source}"
     _text(out, status, 20, 53, WHITE, 0.45)
-    # Safety banner: observe only.
-    msg = "OBSERVE ONLY  |  no system control"
+    # Safety banner.
+    msg = {"live": "LIVE  |  controls the mouse", "dry_run": "DRY RUN  |  no system control"}.get(
+        stats.control_mode, "OBSERVE ONLY  |  no system control")
     (tw, _), _ = cv2.getTextSize(msg, FONT, 0.5, 1)
     _panel(out, W - tw - 30, 10, tw + 20, 30)
-    _text(out, msg, W - tw - 20, 30, GREEN, 0.5)
+    _text(out, msg, W - tw - 20, 30, AMBER if stats.control_mode == "live" else GREEN, 0.5)
+    if stats.control_mode != "off":
+        draw_control(out, stats)
     if stats.recording:
         cv2.circle(out, (W - tw - 45, 25), 7, RED, -1, cv2.LINE_AA)
     if stats.paused:
@@ -187,7 +225,7 @@ def render(img: np.ndarray, hands: List[TrackedHand], stats: Stats, cfg: AppConf
         _text(out, "no hands detected", 20, y + 20, GREY, 0.5)
     if stats.show_help:
         hy = out.shape[0] - 20 - 18 * len(HELP)
-        _panel(out, W - 210, hy - 18, 200, 18 * len(HELP) + 16)
+        _panel(out, W - 270, hy - 18, 260, 18 * len(HELP) + 16)
         for i, line in enumerate(HELP):
-            _text(out, line, W - 200, hy + i * 18, WHITE, 0.42)
+            _text(out, line, W - 260, hy + i * 18, WHITE, 0.42)
     return out

@@ -219,3 +219,24 @@ The user pushed both calibration recordings (landmarks only) to recordings/.
 * Re-analysis of session 1 with the safeguard: two finger pinch settings are now rejected
   ("would lower 'pinch' from 11% to 2%").
 config/calibration.toml is per machine and is now gitignored. Tests: 38 pass.
+
+## 2026-12-11 Phase 2: cursor and clicks
+Third calibration: every pose 90% or better (point 96%, two finger pinch 90%). Phase 1
+tracking declared reliable; the user approved Phase 2 with: trackpad style cursor, open palm
+held 0.7 s to activate, the proposed defaults, pyobjc in .venv and Accessibility for Terminal.
+* controller.py: pure state machine (INACTIVE, ACTIVE, DEACTIVATING, STOPPED). Cursor follows
+  the smoothed palm center (barely moves during a pinch) with acceleration and a dead zone.
+  Click on pinch release; double click when the next pinch starts within 0.6 s; grab after
+  1 s; three finger pinch = right click (cancels the primary click when the middle joins).
+* Quick close rule: the fingers must be clearly apart (ratio >= 0.6) in 2+ frames within
+  0.6 s before the pinch. Replaying the real relaxed step first produced a grab: one noisy
+  frame at 0.54 passed the looser "above release threshold" rule. Now nothing fires there.
+* Real data splice (point frames then pinch frames from the calibration recording): short
+  pinch = click, held = down/up, two short = click then double click.
+* mouse.py: DryRunOutput, QuartzOutput (CGEvent mouse events, click state for double click,
+  Accessibility check with the system prompt, never leaves the button down on exit).
+  Emergency hotkey: Control + Option + Command, polled with CGEventSourceFlagsState.
+* HUD: top center status indicator, action log, DRY RUN or LIVE banner.
+* Default mode is dry run; --live for the real mouse; replays never go live.
+Not yet: the on screen glow at the real cursor (needs a transparent overlay window; Phase 5).
+Tests: 49 pass. Quartz code is untested here (Linux); first live run on the Mac pending.

@@ -4,8 +4,9 @@ Control a Mac with natural hand gestures, using the built in camera. The long te
 a spatial interface for the JARVIS assistant (projectors, voice, several cameras), but this
 code base stays independent of those parts.
 
-**Current stage: Phase 1, hand tracking (observe only).** The app sees and understands your
-hands but never moves the cursor or sends input.
+**Current stage: Phase 2, cursor and clicks.** By default the app runs in *dry run*: it shows
+on the HUD what it would click, without touching the mouse. `./run.sh --live` controls the
+real mouse (needs Accessibility permission for Terminal).
 
 All processing is local. No frames leave the Mac, and recordings store landmark numbers,
 never images.
@@ -19,15 +20,34 @@ cd spatial-gesture-control
 ./run.sh --doctor             # checks packages, model and camera
 ./run.sh --list-cameras       # optional: list camera indices (saves no images)
 ./run.sh --calibrate          # guided 45 s calibration for your hands (follow the prompts)
-./run.sh                      # opens the hand tracking debugger
+./run.sh                      # debugger + Phase 2 in dry run (nothing is clicked)
+./run.sh --live               # Phase 2 controls the real mouse
 ```
+
+### Phase 2 gestures
+
+| Gesture | Action |
+|---|---|
+| Open palm facing the camera, held still 0.7 s | activate (status turns ACTIVE) |
+| Point with the index finger and move the hand | move the cursor (trackpad style) |
+| Quick pinch (thumb and index tips) and release | click |
+| Two quick pinches | double click |
+| Pinch held 1 s, move, release | grab, drag, drop |
+| Thumb on index and middle tips (three finger pinch) | secondary click |
+| Lower both hands for 1.5 s | deactivate |
+| Hold Control + Option + Command, or `x` in the window | emergency stop (again to resume) |
+
+A pinch only counts when the fingers close quickly from apart, so a relaxed hand resting the
+thumb on the index never clicks. The first live run makes macOS ask for Accessibility
+permission: System Settings > Privacy & Security > Accessibility > Terminal on, then quit and
+reopen Terminal.
 
 The first camera access makes macOS ask whether your terminal app (Terminal, iTerm,
 VS Code...) may use the camera. Click **Allow**. If you denied it before, turn it on in
 System Settings > Privacy & Security > Camera, then quit and reopen the terminal.
 
 Keys in the debugger window: `q` or `Esc` quit, `space` pause, `k` skeleton on/off,
-`s` save snapshot, `h` help. `Ctrl+C` in the terminal also quits.
+`s` save snapshot, `x` emergency stop or resume, `h` help. `Ctrl+C` in the terminal also quits.
 
 ## What the debugger shows
 
@@ -47,7 +67,8 @@ Poses recognized in Phase 1: `POINT`, `PINCH`, `PINCH x2 (secondary)`, `OPEN PAL
 ```
 ./run.sh [--camera N | --video FILE | --image FILE | --replay FILE.jsonl]
          [--record FILE.jsonl] [--headless] [--frames N] [--save-last out.png]
-         [--config extra.toml] [--doctor]
+         [--config extra.toml] [--doctor] [--live | --dry-run | --observe]
+         [--calibrate] [--analyze-calibration FILE.jsonl] [--analyze FILE.jsonl]
 ```
 
 ## Configuration
@@ -72,14 +93,16 @@ detector.py   MediaPipe HandLandmarker, on device  -> RawHand (21 landmarks, 2D 
 features.py   finger bends, pinch ratios, palm normal, direction (scale invariant)
 poses.py      pose rules + pinch hysteresis + temporal stabilizer
 tracking.py   hand identity across frames, One Euro smoothing, velocity, jitter metric
-overlay.py    debug HUD
+controller.py Phase 2 state machine: activation, cursor, clicks, grab (pure logic, tested)
+mouse.py      output: dry run, or Quartz mouse events (live)
+calibrate.py  guided calibration
+overlay.py    debug HUD and status indicator
 recorder.py   landmark recording and replay
 app.py        main loop          __main__.py  command line
 ```
 
-Planned layers: `gestures/` (dynamic gestures: clicks, holds, swipes, zoom), `actions/`
-(macOS Quartz events behind a safety gate), `status/` (top center indicator), `profiles/`
-(per app mappings, e.g. Blender).
+Planned: swipes and zoom (Phases 3 and 4), an on screen status indicator and cursor glow
+as a transparent macOS overlay (Phase 5), per app profiles (e.g. Blender).
 
 ## Project documents
 
@@ -89,8 +112,8 @@ Planned layers: `gestures/` (dynamic gestures: clicks, holds, swipes, zoom), `ac
 
 ## Roadmap
 
-1. Phase 1: hand recognition and visual debugger (current)
-2. Phase 2: cursor, click, double click, secondary click, grab and drag; emergency stop
+1. Phase 1: hand recognition and visual debugger (done)
+2. Phase 2: cursor, click, double click, secondary click, grab and drag; emergency stop (current)
 3. Phase 3: one palm swipes (page navigation, scroll)
 4. Phase 4: two palm swipes (desktops, Mission Control, App Exposé) and zoom
 5. Phase 5: activation and deactivation with the top center status indicator

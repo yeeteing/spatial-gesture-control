@@ -74,8 +74,28 @@ class PoseConfig:
 class DebugConfig:
     show_window: bool = True
     jitter_window: int = 30
-    window_name: str = "Spatial Gesture Control | Phase 1"
+    window_name: str = "Spatial Gesture Control"
     display_width: int = 960
+
+
+@dataclass
+class ControlConfig:
+    mode: str = "dry_run"               # off | dry_run | live (live moves the real mouse)
+    activate_hold_s: float = 0.7
+    activate_max_speed: float = 0.15    # palm speed, frame widths per second
+    deactivate_after_s: float = 1.5
+    lowered_y: float = 0.92             # a palm below this image height counts as lowered
+    gain_min: float = 1.2               # screen widths per frame width of hand motion, slow
+    gain_max: float = 3.5               # ... fast
+    accel_speed: float = 0.8            # palm speed at which gain_max is reached
+    deadzone: float = 0.002             # ignore palm motion below this (frame widths)
+    click_freeze_s: float = 0.25
+    quick_close_s: float = 0.6
+    pinch_open_ratio: float = 0.6       # "fingers apart" for the quick close check
+    hold_to_grab_s: float = 1.0
+    double_click_s: float = 0.6
+    double_click_max_move_px: float = 15.0
+    emergency_hotkey: str = "ctrl+alt+cmd"
 
 
 @dataclass
@@ -85,6 +105,7 @@ class AppConfig:
     smoothing: SmoothingConfig = field(default_factory=SmoothingConfig)
     pose: PoseConfig = field(default_factory=PoseConfig)
     debug: DebugConfig = field(default_factory=DebugConfig)
+    control: ControlConfig = field(default_factory=ControlConfig)
 
     def resolve(self, path: str) -> Path:
         """Resolve a path from the config relative to the project root."""

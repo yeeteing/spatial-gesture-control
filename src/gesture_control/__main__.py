@@ -36,6 +36,11 @@ def _parse(argv=None) -> argparse.Namespace:
                    help="list working camera indices and their resolution (saves no images)")
     p.add_argument("--snapshots", action="store_true",
                    help="with --list-cameras: also save one still per camera to reports/ (opt in; stays local)")
+    p.add_argument("--live", action="store_true",
+                   help="Phase 2: control the real mouse (needs Accessibility permission for Terminal)")
+    p.add_argument("--dry-run", action="store_true",
+                   help="Phase 2: show what would be clicked on the HUD, without touching the mouse")
+    p.add_argument("--observe", action="store_true", help="Phase 1 only: no control logic at all")
     p.add_argument("--calibrate", action="store_true",
                    help="guided calibration: follow the on screen prompts (about 45 s); writes config/calibration.toml")
     p.add_argument("--analyze-calibration", type=Path, metavar="FILE.jsonl",
@@ -190,8 +195,29 @@ def main(argv=None) -> int:
                 return 2
             steps = app.detector_steps(source, detector, args.frames)
             name = source.name
-        print("Phase 1: observe only. Press q or Esc in the window (or Ctrl+C here) to quit.")
-        summary = app.run(cfg, steps, name, show_window=show, recorder=recorder, save_last=args.save_last)
+        output = None
+        mode = "off" if args.observe else "live" if args.live else "dry_run" if args.dry_run else cfg.control.mode
+        if args.replay and mode == "live":
+            print("Replays never control the mouse: using dry run.")
+            mode = "dry_run"
+        if mode == "live":
+            from .mouse import QuartzOutput
+            try:
+                output = QuartzOutput(cfg.control.emergency_hotkey)
+            except RuntimeError as e:
+                print(e, file=sys.stderr)
+                mode = "dry_run"
+        if mode == "dry_run":
+            from .mouse import DryRunOutput
+            output = DryRunOutput()
+        if mode == "live":
+            print("LIVE: gestures control the mouse. Emergency stop: hold "
+                  f"{cfg.control.emergency_hotkey.replace('+', ' + ')} (or press x in the window).")
+        elif mode == "dry_run":
+            print("DRY RUN: gestures are shown on the HUD only; nothing is clicked. Use --live to control the mouse.")
+        print("Hold an open palm still to activate. Press q or Esc in the window (or Ctrl+C here) to quit.")
+        summary = app.run(cfg, steps, name, show_window=show, recorder=recorder, save_last=args.save_last,
+                          output=output)
     except RuntimeError as e:
         print(str(e), file=sys.stderr)
         return 1

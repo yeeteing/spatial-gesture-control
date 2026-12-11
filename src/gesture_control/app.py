@@ -32,6 +32,7 @@ class Summary:
         self.jitter_smooth: List[float] = []
         self.render_ms: List[float] = []
         self.interval_ms: List[float] = []
+        self.actions = 0
         self.start = time.monotonic()
 
     def add(self, hands: List[TrackedHand], infer_ms: float, width: int) -> None:
@@ -65,6 +66,8 @@ class Summary:
                          f" (median over {len(self.jitter_raw)} still hand frames)")
         if self.pose_frames:
             lines.append("pose frames          " + ", ".join(f"{k}={v}" for k, v in self.pose_frames.most_common()))
+        if self.actions:
+            lines.append(f"control actions      {self.actions} (clicks, grabs, activations)")
         return "\n".join(lines)
 
 
@@ -78,9 +81,17 @@ def show(window: str, img: np.ndarray, width: int) -> None:
 def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window: bool = True,
         recorder: Optional[LandmarkRecorder] = None, save_last: Optional[Path] = None,
         on_frame: Optional[Callable[[List[TrackedHand], float], None]] = None,
-        blank_size: Tuple[int, int] = (1280, 720)) -> Summary:
+        blank_size: Tuple[int, int] = (1280, 720), output=None) -> Summary:
+    """Main loop. With `output` (a mouse.DryRunOutput or QuartzOutput) Phase 2 control runs."""
     tracker = HandTracker(cfg)
     stats = Stats(source=source_name, recording=recorder is not None, show_help=True)
+    controller = None
+    hotkey_was_down = False
+    if output is not None:
+        from .controller import Controller
+        sw, sh = output.screen_size()
+        controller = Controller(cfg, screen=(sw, sh), cursor=output.cursor() or (sw / 2, sh / 2))
+        stats.control_mode = "live" if output.live else "dry_run"
     summary = Summary()
     frame_times: deque = deque(maxlen=30)
     last_vis = None
@@ -99,6 +110,21 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
             if recorder is not None:
                 recorder.write(t, raw, (frame.shape[1], frame.shape[0]))
             summary.add(hands, infer_ms, frame.shape[1])
+            if controller is not None:
+                acts = []
+                down = output.hotkey_down()
+                if down and not hotkey_was_down:
+                    acts += controller.resume() if controller.state.value == "stopped" else controller.emergency_stop()
+                hotkey_was_down = down
+                real = output.cursor()
+                if real is not None:      # follow the real cursor (the trackpad may have moved it)
+                    controller.cursor = real
+                acts += controller.update(hands, t)
+                output.perform(acts)
+                summary.actions += sum(a.kind not in ("move", "drag") for a in acts)
+                stats.control_state = controller.state.value
+                stats.control_progress = controller.progress(t)
+                stats.control_log = list(controller.log)
             if on_frame:
                 on_frame(hands, t)
 
@@ -126,6 +152,10 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
                         print(f"saved {snap}")
                     elif key == ord(" "):
                         stats.paused = not stats.paused
+                    elif key == ord("x") and controller is not None:
+                        output.perform(controller.resume() if controller.state.value == "stopped"
+                                       else controller.emergency_stop())
+                        stats.control_state = controller.state.value
                     if not stats.paused:
                         break
                     show(window, render(frame, hands, stats, cfg), cfg.debug.display_width)
@@ -141,6 +171,9 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
     except KeyboardInterrupt:
         pass
     finally:
+        if controller is not None:
+            output.perform(controller._release_all())   # never leave the mouse button down
+            output.close()
         if save_last is not None and last_vis is not None:
             Path(save_last).parent.mkdir(parents=True, exist_ok=True)
             cv2.imwrite(str(save_last), last_vis)

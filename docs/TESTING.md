@@ -58,6 +58,28 @@ through the list. Note anything that does not match.
 
 Afterwards, send me the terminal summary and the recording file.
 
+## 4b. Phase 2 checklist (on the Mac)
+
+First in dry run (`./run.sh`), then live (`./run.sh --live`). In live mode keep a hand on
+the trackpad and the emergency hotkey in mind (hold Control + Option + Command).
+
+| # | Do this | Expect |
+|---|---|---|
+| 1 | Point at the camera while INACTIVE | nothing happens |
+| 2 | Open palm toward the camera, hold still | progress bar fills, ACTIVE after 0.7 s |
+| 3 | Point and move the hand slowly, then fast | cursor follows, faster with faster moves; no jump when pointing starts |
+| 4 | Point and hold still | cursor stays still (no jitter) |
+| 5 | Quick pinch and release | one click; cursor does not drift during the pinch |
+| 6 | Two quick pinches | double click (e.g. opens a Finder folder) |
+| 7 | Relax the hand, thumb resting on the index | no click |
+| 8 | Pinch and hold 1 s, move, release | drags a Finder file or a window, then drops it |
+| 9 | Three finger pinch | context menu (secondary click) |
+| 10 | Lower both hands | DEACTIVATING, then INACTIVE after 1.5 s; a held grab is released |
+| 11 | Hold Control + Option + Command | STOPPED; gestures do nothing until pressed again |
+| 12 | Press q | app quits, mouse button never left held |
+
+Record a session for tuning: `./run.sh --live --record recordings/phase2.jsonl`.
+
 ## 5. Results so far
 
 See `DEVLOG.md`.

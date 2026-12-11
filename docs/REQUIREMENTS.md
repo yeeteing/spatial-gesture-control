@@ -27,6 +27,14 @@ What the GIFs show (checked frame by frame):
 * Deactivate GIF: the "Gesture Control Inactive" pill sits top center over Blender while both
   hands are raised and then lowered out of view.
 
+## Decisions (2026-12-11, Phase 2)
+
+* Cursor: trackpad style (question 1a). Activation: open palm held still 0.7 s (question 2).
+* Questions 3, 4 and 10: proposed defaults accepted (cursor freeze 250 ms at pinch start;
+  double click sent at once; a click needs a quick close).
+* pyobjc installed into .venv; Accessibility permission for Terminal approved.
+* Deactivation (question 9) uses the proposed default for now: no raised hand for 1.5 s.
+
 ## Open questions (need your decision)
 
 1. **"Pointing at it" (gesture 1).** The cursor activates "when the camera detects you pointing
