@@ -109,10 +109,14 @@ def _apply(section_obj: Any, values: dict, section: str) -> None:
         setattr(section_obj, key, value)
 
 
-def load_config(path: Optional[Path] = None) -> AppConfig:
-    """Load defaults, then default.toml, then local.toml, then an explicit file."""
+def load_config(path: Optional[Path] = None, include_calibration: bool = True) -> AppConfig:
+    """Load defaults, then default.toml, calibration.toml, local.toml, then an explicit file.
+
+    Calibration itself passes include_calibration=False so a previous calibration result
+    never becomes the baseline for the next one.
+    """
     cfg = AppConfig()
-    files = [DEFAULT_CONFIG, CALIBRATION_CONFIG, LOCAL_CONFIG]
+    files = [DEFAULT_CONFIG] + ([CALIBRATION_CONFIG] if include_calibration else []) + [LOCAL_CONFIG]
     if path is not None:
         files.append(Path(path))
     for f in files:

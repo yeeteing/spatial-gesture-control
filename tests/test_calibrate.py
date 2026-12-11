@@ -92,3 +92,13 @@ def test_rejects_settings_that_make_a_step_worse():
         if "->" in line:
             b, a = (int(x.strip().rstrip("%")) for x in line.split()[1:4:2])
             assert a >= b - 5, line
+
+
+def test_calibration_baseline_ignores_previous_calibration(tmp_path, monkeypatch):
+    from gesture_control import config as C
+    cal = tmp_path / "calibration.toml"
+    cal.write_text("[pose]\npinch_middle_on_ratio = 0.9\n")
+    monkeypatch.setattr(C, "CALIBRATION_CONFIG", cal)
+    monkeypatch.setattr(C, "LOCAL_CONFIG", tmp_path / "missing.toml")
+    assert C.load_config().pose.pinch_middle_on_ratio == 0.9
+    assert C.load_config(include_calibration=False).pose.pinch_middle_on_ratio != 0.9

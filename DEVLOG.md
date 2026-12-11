@@ -193,3 +193,7 @@ First live calibration report showed three problems:
   if no prompted step drops more than 5 points and the total does not drop. Rejected
   groups are listed in the report. Handedness and palm facing inversions are always kept.
 Tests: 37 pass (new: waits for hand; rejects settings that make a step worse).
+Follow up: re-analysis on the Mac still showed pinch 2% -> 2%. Cause: the baseline was
+loaded with the previous config/calibration.toml, so "before" already had the harmful two
+finger pinch values. Calibration and --analyze-calibration now load the baseline without
+calibration.toml (load_config(include_calibration=False)). Tests: 38 pass.

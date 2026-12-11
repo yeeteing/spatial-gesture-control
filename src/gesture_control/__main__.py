@@ -111,6 +111,11 @@ def main(argv=None) -> int:
         cfg.camera.index = args.camera
     if args.doctor:
         return doctor(cfg)
+    if args.analyze_calibration or args.calibrate:
+        # Start from the defaults, not from the previous calibration result.
+        cfg = load_config(args.config, include_calibration=False)
+        if args.camera is not None:
+            cfg.camera.index = args.camera
     if args.analyze_calibration:
         from .calibrate import analyze_calibration, load_samples, write_calibration
         report, sugg = analyze_calibration(load_samples(args.analyze_calibration), cfg)
