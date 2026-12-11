@@ -43,6 +43,7 @@ class Stats:
     control_state: str = "inactive"
     control_progress: float = 0.0
     control_log: List[str] = field(default_factory=list)
+    control_hint: str = ""
 
 
 def _panel(img: np.ndarray, x: int, y: int, w: int, h: int, alpha: float = 0.62) -> None:
@@ -168,7 +169,7 @@ def draw_control(out: np.ndarray, stats: Stats) -> None:
     hint = {"inactive": "hold an open palm still to activate",
             "deactivating": "raise a hand to stay active",
             "stopped": "emergency stop: x or the hotkey resumes",
-            "active": "point to move, pinch to click"}.get(stats.control_state, "")
+            "active": stats.control_hint or "point to move, pinch to click"}.get(stats.control_state, "")
     w = 340
     x0 = max(W // 2 - w // 2, 475)   # clear of the status panel on the left
     _panel(out, x0, 10, w, 62, 0.7)

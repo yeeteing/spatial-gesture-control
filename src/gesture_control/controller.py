@@ -98,7 +98,21 @@ class Controller:
             return min(1.0, (t - self.activate_since) / c.activate_hold_s)
         if self.state == State.DEACTIVATING and self.lowered_since is not None:
             return min(1.0, (t - self.lowered_since) / c.deactivate_after_s)
-        return 0.0
+        return self.grab_progress(t)
+
+    def grab_progress(self, t: float) -> float:
+        """0..1 while a pinch is held toward a grab; shown so a click is not held too long."""
+        p = self.pinch
+        if p is None or not p.valid or p.grabbed or self.last_pose != Pose.PINCH:
+            return 0.0
+        return min(1.0, (t - p.start) / self.cfg.control.hold_to_grab_s)
+
+    def phase_hint(self, t: float) -> str:
+        if self.pinch is not None and self.pinch.grabbed:
+            return "grabbing: move to drag, release to drop"
+        if self.grab_progress(t) > 0:
+            return "release now to click, keep holding to grab"
+        return ""
 
     def update(self, hands: Sequence, t: float) -> List[Action]:
         if self.state == State.STOPPED:

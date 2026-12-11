@@ -153,3 +153,12 @@ def test_emergency_stop_ignores_hands_until_resumed():
     assert s.c.state == State.INACTIVE
     s.run(1.0, lambda i, n: hand(Pose.OPEN_PALM))
     assert s.c.state == State.ACTIVE
+
+
+def test_grab_progress_shows_while_holding_a_pinch():
+    s = Script().activate()
+    s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    s.run(0.5, lambda i, n: hand(Pose.PINCH, pinch=0.15))
+    assert 0.4 < s.c.progress(s.t) < 0.6 and "release now" in s.c.phase_hint(s.t)
+    s.run(0.6, lambda i, n: hand(Pose.PINCH, pinch=0.15))
+    assert s.c.grab_progress(s.t) == 0.0 and "grabbing" in s.c.phase_hint(s.t)

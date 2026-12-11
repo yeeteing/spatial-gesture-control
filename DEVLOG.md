@@ -249,3 +249,15 @@ pinch_two_max_gap 0.57 (its single pinch was an OK sign with the middle finger f
 so an everyday pinch with a curled middle finger reads as a three finger pinch. Calibration
 now keeps those thresholds close to the measured three finger pinch and caps them at 0.5
 and 0.45. Waiting for the user's description and a recording to confirm.
+
+## 2026-12-11 Phase 2 recording (recordings/phase2.jsonl, 19.5 s)
+Replayed with the re-analyzed calibration (three finger pinch thresholds now capped).
+* Activation at 3.3 s; pointing moved the cursor; no unintended clicks.
+* One pinch held about 1.4 s: grab and drop, as specified (grab after 1 s). The user was not
+  sure whether a click was intended. Added a hold progress bar and the hint "release now to
+  click, keep holding to grab" in the status panel.
+* Two attempts at the three finger pinch read as FIST: fingers curled, thumb on them,
+  pinch idx 0.35 to 0.6, reach 0.8 to 0.9, the same numbers as a fist. Not separable by
+  thresholds. The user wants a different secondary click gesture; open question in Notion.
+* Hands were lost and re found several times (track ids 2 to 8), briefly showing
+  DEACTIVATING. Harmless now, but it would drop a grab; watch in further tests.

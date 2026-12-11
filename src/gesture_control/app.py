@@ -124,6 +124,7 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
                 summary.actions += sum(a.kind not in ("move", "drag") for a in acts)
                 stats.control_state = controller.state.value
                 stats.control_progress = controller.progress(t)
+                stats.control_hint = controller.phase_hint(t)
                 stats.control_log = list(controller.log)
             if on_frame:
                 on_frame(hands, t)
