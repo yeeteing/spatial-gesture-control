@@ -22,3 +22,51 @@ decisions the user makes in coding sessions under **Decisions**.
 
 ## Writing style
 Do not use dash characters (-, –, —) in prose written to the user; rephrase instead.
+
+## Git practice
+Follow these rules for every change. No dash characters in messages or descriptions.
+
+**Commit messages**
+* Subject under about 70 characters with a type prefix: `feat`, `fix`, `test`, `docs`,
+  `refactor` or `chore` (for example `fix: pinch release follows the user's own opening`).
+* A blank line, then a body of two to five lines:
+  * why: the problem the user reported or the test that failed;
+  * what changed: name the setting or behaviour, with old and new values for numbers;
+  * result: replay and test counts (clicks, double clicks, right clicks, drags detected;
+    how many tests pass).
+* Name the recording the change came from, when there is one, so a commit can be traced
+  back to the session it fixed.
+* Recording commits get real messages too: what the test was and what the user reported,
+  e.g. `test: recording from live test 5, double clicks unreliable, triple pinch never
+  fired, drags starting with fingers apart`.
+
+**Branches**
+* Main is always the working version: the launcher pulls it fast forward only.
+* Never commit experiments straight to main. Each feature or fix gets its own short lived
+  branch named after it (`feat/snapping`, `fix/pinch-release`), is built and tested there,
+  and is merged into main only when it works.
+* A feature that feels wrong in the user's test is abandoned on its branch; main stays clean.
+
+**Pull requests**
+* Open one for each branch, describing what it does and why; give the user the link.
+* Merge with squash, so main gets one clean commit per feature (the squash commit follows
+  the message format above).
+
+**Tags**
+* Tag milestones once the user signs them off: `phase2-complete`, `phase3-complete`, and so on.
+
+**Commit size**
+* One commit is one complete idea, and the tests pass at that commit. Do not bundle
+  unrelated changes.
+
+**Recordings**
+* Do not commit or force add recordings to main. Where they live instead is an open
+  question for the user (proposed 2026-12-12); do not move existing ones until decided.
+
+**History**
+* Never rewrite published history on main (no force push) without the user's explicit OK.
+
+**End of session**
+* At the end of every session, add a short summary to the Notion Progress log: what
+  changed, what was tested, what is still open, so the next session and the user's chat
+  sessions can catch up without copying anything by hand.
