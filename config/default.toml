@@ -61,8 +61,10 @@ cursor_mode = "absolute"       # absolute: the cursor sits where your hand is (i
                                # relative: trackpad style, moves by how much the hand moves
 cursor_box = "activation"      # absolute: the area mapped to the screen is placed around your hand
                                # when you activate (no cursor jump); "fixed" uses `box` instead
-box_size = [0.45, 0.4]         # that area as a share of the camera view (width, height): screen
+box_size = [0.4, 0.35]         # that area as a share of the camera view (width, height): screen
                                # edges are reached with a small arm movement, inside the frame
+box_margin = [0.08, 0.12]      # keep that area this far from the frame edges: near the edge the
+                               # hand leaves the view before the palm center gets there
 box = [0.2, 0.15, 0.8, 0.7]    # fixed area (left, top, right, bottom; 0 to 1) when cursor_box = "fixed"
 cursor_min_cutoff = 0.7        # absolute: extra smoothing; lower = steadier but laggier
 cursor_beta = 8.0              # absolute: higher = less lag when moving fast

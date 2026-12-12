@@ -301,3 +301,17 @@ the view had the cursor at the far right of the screen (drift of relative mode).
   Some replay cursor positions clamp at the bottom: the working hand sits lower than the
   activation palm. Watch in the next test.
 Tests: 58 pass.
+
+## 2026-12-12 Third live Phase 2 test (recordings/phase2c.jsonl)
+User: double and triple pinches not detected; cursor does not reach the screen edge.
+* The user starts pinches from a fist or half closed hand (ratio 0.37 to 0.47 before), so
+  the "clearly apart" quick close rule rejected them, including a double pinch at 22 s.
+  Now a pinch is deliberate if it follows a clear pose (point, open palm, fist) or fingers
+  clearly apart within 0.6 s. The relaxed calibration step (pose NONE before the pinch)
+  still produces nothing. Replay: the double pinch at 22 s is now a click + double click.
+* The absolute area reached x 0.935 after the first activation, but the palm center only
+  gets to about 0.92 before the hand leaves the view. Area now 0.4 x 0.35 and kept 0.08 /
+  0.12 inside the frame edges.
+* Most pinches in this test were held 1 to 5 s and became grabs.
+* Raw jitter 35 px in the summary; the pinch ratio itself stayed steady during holds.
+Tests: 60 pass.

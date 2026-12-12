@@ -80,6 +80,7 @@ class Controller:
     chain_at: Optional[Tuple[float, float, float]] = None       # t, x, y of the last release
     pending: Optional[Tuple[float, float, float]] = None        # double click held for a possible third pinch
     ratios: Deque[Tuple[float, float]] = field(default_factory=lambda: deque(maxlen=90))
+    poses: Deque[Tuple[float, Pose]] = field(default_factory=lambda: deque(maxlen=90))
     log: Deque[str] = field(default_factory=lambda: deque(maxlen=6))
     cursor_filter: OneEuroFilter = None  # type: ignore[assignment]
 
@@ -220,6 +221,7 @@ class Controller:
         c = self.cfg.control
         acts: List[Action] = []
         self.ratios.append((t, float(h.features.pinch_index)))
+        self.poses.append((t, h.pose))
         pinched = self._pinch_state(h)
         if pinched:
             pose = Pose.PINCH_TWO if (c.secondary_click == "three_finger" and h.raw_pose == Pose.PINCH_TWO) \
@@ -293,10 +295,11 @@ class Controller:
         if c.cursor_box != "activation":
             return None
         bw, bh = c.box_size
+        mx, my = c.box_margin   # the palm center cannot reach the frame edge: the hand leaves first
         u = self.cursor[0] / max(self.screen[0] - 1, 1)
         v = self.cursor[1] / max(self.screen[1] - 1, 1)
-        x0 = float(np.clip(palm[0] - u * bw, 0.0, 1.0 - bw))
-        y0 = float(np.clip(palm[1] - v * bh, 0.0, 1.0 - bh))
+        x0 = float(np.clip(palm[0] - u * bw, mx, 1.0 - mx - bw))
+        y0 = float(np.clip(palm[1] - v * bh, my, 1.0 - my - bh))
         return (x0, y0, x0 + bw, y0 + bh)
 
     def _relative_target(self, h) -> Optional[Tuple[float, float]]:
@@ -319,9 +322,15 @@ class Controller:
         return x, y
 
     def _closed_quickly(self, t: float) -> bool:
+        """A deliberate pinch starts from a clear hand shape (pointing, open palm or fist) or
+        from fingers clearly apart. A relaxed hand (pose NONE, thumb hovering at 0.3 to 0.4
+        with one noisy frame at 0.54) drifting into a pinch shape does not count. In the
+        third live test the user pinched from a fist or half closed hand, which the older
+        'clearly apart' rule alone rejected."""
         c = self.cfg.control
-        # Clearly apart (not just above the release threshold) in at least two frames: on a
-        # real relaxed hand the thumb hovered at 0.3 to 0.4 with one noisy frame at 0.54.
+        clear = (Pose.POINT, Pose.OPEN_PALM, Pose.FIST)
+        if any(p in clear for (tt, p) in self.poses if t - tt <= c.quick_close_s):
+            return True
         apart = sum(r >= c.pinch_open_ratio for (tt, r) in self.ratios if t - tt <= c.quick_close_s)
         return apart >= 2
 

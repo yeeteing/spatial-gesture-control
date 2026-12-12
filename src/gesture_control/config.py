@@ -84,7 +84,8 @@ class ControlConfig:
     cursor_mode: str = "absolute"       # absolute (hand position = cursor position) | relative
     cursor_box: str = "activation"      # absolute: "activation" = area placed around the hand when
                                         # activating; "fixed" = use `box`
-    box_size: tuple = (0.45, 0.4)       # absolute, activation: area size (frame widths, heights)
+    box_size: tuple = (0.4, 0.35)       # absolute, activation: area size (frame widths, heights)
+    box_margin: tuple = (0.08, 0.12)    # keep the area this far inside the frame (x, y)
     box: tuple = (0.2, 0.15, 0.8, 0.7)  # absolute, fixed: camera area (x0, y0, x1, y1) mapped to the screen
     cursor_min_cutoff: float = 0.7      # absolute: extra smoothing (lower = steadier, more lag)
     cursor_beta: float = 8.0

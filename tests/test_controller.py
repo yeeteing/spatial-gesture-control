@@ -249,12 +249,29 @@ def test_absolute_cursor_is_steady_when_hand_jitters():
 
 def test_box_placed_at_activation_without_cursor_jump():
     s = Script()
-    s.run(1.0, lambda i, n: hand(Pose.OPEN_PALM, x=0.75, y=0.6))
+    s.run(1.0, lambda i, n: hand(Pose.OPEN_PALM, x=0.65, y=0.6))
     assert s.c.state == State.ACTIVE
     x0, y0, x1, y1 = s.c.box
-    assert x0 < 0.75 < x1 and y0 < 0.6 < y1 and x1 <= 1.0
+    assert x0 < 0.65 < x1 and y0 < 0.6 < y1 and x1 <= 1.0
     start = s.c.cursor
-    s.run(0.5, lambda i, n: hand(Pose.POINT, x=0.75, y=0.6))
+    s.run(0.5, lambda i, n: hand(Pose.POINT, x=0.65, y=0.6))
     assert np.hypot(s.c.cursor[0] - start[0], s.c.cursor[1] - start[1]) < 10   # no jump
     s.run(1.0, lambda i, n: hand(Pose.POINT, x=x0, y=y0))                     # box corner = screen corner
     assert s.c.cursor[0] < 5 and s.c.cursor[1] < 5
+
+
+def test_pinch_from_a_fist_counts():
+    """Third live test: the user pinched from a fist or half closed hand (ratio 0.4)."""
+    s = Script(secondary_click="off").activate()
+    s.run(0.4, lambda i, n: hand(Pose.FIST, pinch=0.42))
+    s.run(0.25, lambda i, n: hand(Pose.PINCH, pinch=0.2))
+    s.run(0.3, lambda i, n: hand(Pose.FIST, pinch=0.42))
+    assert s.kinds() == ["click"]
+
+
+def test_box_stays_reachable_inside_the_frame():
+    s = Script()
+    s.run(1.0, lambda i, n: hand(Pose.OPEN_PALM, x=0.85, y=0.75))
+    x0, y0, x1, y1 = s.c.box
+    mx, my = s.c.cfg.control.box_margin
+    assert x1 <= 1 - mx + 1e-9 and y1 <= 1 - my + 1e-9
