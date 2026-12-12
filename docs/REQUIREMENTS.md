@@ -35,6 +35,14 @@ What the GIFs show (checked frame by frame):
 * pyobjc installed into .venv; Accessibility permission for Terminal approved.
 * Deactivation (question 9) uses the proposed default for now: no raised hand for 1.5 s.
 
+## Decisions (2026-12-12, after two live tests)
+
+* Secondary click: three quick pinches (replaces the three finger pinch, which reads as a fist).
+  A double click is held back up to 0.7 s to see whether a third pinch follows.
+* Cursor: the cursor should match the hand's position and stay controllable inside the
+  camera view. Now absolute: an area around the hand at activation maps to the whole screen
+  (trackpad style remains available as cursor_mode = "relative").
+
 ## Open questions (need your decision)
 
 1. **"Pointing at it" (gesture 1).** The cursor activates "when the camera detects you pointing

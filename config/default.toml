@@ -57,6 +57,17 @@ window_name = "Spatial Gesture Control"
 # the mouse; "live" moves the real cursor (needs Accessibility permission for the terminal).
 # ./run.sh --live overrides this for one run.
 mode = "dry_run"
+cursor_mode = "absolute"       # absolute: the cursor sits where your hand is (inside the box below)
+                               # relative: trackpad style, moves by how much the hand moves
+cursor_box = "activation"      # absolute: the area mapped to the screen is placed around your hand
+                               # when you activate (no cursor jump); "fixed" uses `box` instead
+box_size = [0.45, 0.4]         # that area as a share of the camera view (width, height): screen
+                               # edges are reached with a small arm movement, inside the frame
+box = [0.2, 0.15, 0.8, 0.7]    # fixed area (left, top, right, bottom; 0 to 1) when cursor_box = "fixed"
+cursor_min_cutoff = 0.7        # absolute: extra smoothing; lower = steadier but laggier
+cursor_beta = 8.0              # absolute: higher = less lag when moving fast
+absolute_deadzone_px = 1.5     # absolute: ignore cursor changes smaller than this
+pinch_debounce_frames = 2      # frames a pinch (or its release) must last; 3 merged double pinches at 15 fps
 activate_hold_s = 0.7          # hold an open palm (facing the camera, still) this long to activate
 activate_max_speed = 0.15      # palm must move slower than this (frame widths per second)
 deactivate_after_s = 1.5       # no raised hand for this long: deactivate
@@ -69,10 +80,10 @@ click_freeze_s = 0.25          # cursor holds still at the start of a pinch so t
 quick_close_s = 0.6            # a pinch counts only if the fingers were apart within this time
 pinch_open_ratio = 0.6         # ... clearly apart: thumb to index distance over palm size, 2+ frames
 hold_to_grab_s = 1.0           # pinch held this long: mouse down (grab); release to drop
-double_click_s = 0.6           # next pinch starts within this time after a click: double click
+double_click_s = 0.7           # next pinch starts within this time after the last release: double/triple
 double_click_max_move_px = 15.0
-# Secondary click gesture. "three_finger" (thumb on index + middle) read curled fingers as a
-# fist and turned double pinches into secondary clicks, so it is off until a new gesture is
-# chosen. With "off" a three finger pinch counts as a normal pinch.
-secondary_click = "off"
+# Secondary click gesture (user decision 2026-12-12): "triple_pinch" = three quick pinches.
+# The double click is held back up to double_click_s to see whether a third pinch follows.
+# "three_finger" (thumb on index + middle) read curled fingers as a fist; "off" disables it.
+secondary_click = "triple_pinch"
 emergency_hotkey = "ctrl+alt+cmd"   # hold Control+Option+Command: emergency stop (again to resume)

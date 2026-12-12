@@ -279,3 +279,25 @@ rule; asked the user whether to keep 1 s now that the ring shows it. Three pinch
 from a half closed hand (ratio 0.4 before) and were ignored by the quick close rule, as
 designed. Second pinch of a double click no longer needs the quick close (the fingers open
 only to about 0.6 between the two). Tests: 52 pass.
+
+## 2026-12-12 Third Phase 2 round: double pinch, triple pinch, absolute cursor
+User feedback: double pinch not detected; wants three pinches for secondary click; with the
+trackpad style cursor the hand ran out of the camera view, and the hand at the far left of
+the view had the cursor at the far right of the screen (drift of relative mode).
+* Pinch edges now come from the raw pose with a 2 frame debounce instead of the 3 frame pose
+  stabilizer. At 15 fps the stabilizer needed 0.2 s at each edge and merged the two pinches
+  of a double pinch. Chained pinches (press within 0.7 s of the last release) need no
+  quick close.
+* secondary_click = "triple_pinch": 1 pinch = click at once; 2 = double click held back
+  0.7 s; 3 = secondary click instead. The first click already selects the item, as a real
+  right click does.
+* cursor_mode = "absolute" (new default): an area 0.45 x 0.4 of the frame, placed around
+  the palm at activation so the hand maps to the current cursor (no jump), maps to the
+  whole screen; outside it the cursor clamps to the edge. Extra One Euro smoothing in area
+  units (absolute mode multiplies jitter by about 2.5).
+* Recordings: in phase2b the pointing hand sat at x 0.6 to 0.85, y 0.55 to 0.75, so a fixed
+  centered area would have been out of reach. Replay with the new logic: clicks are sent,
+  but most of this user's pinches last over 1 s and become grabs; the ring should help.
+  Some replay cursor positions clamp at the bottom: the working hand sits lower than the
+  activation palm. Watch in the next test.
+Tests: 58 pass.

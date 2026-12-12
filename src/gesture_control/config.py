@@ -81,6 +81,15 @@ class DebugConfig:
 @dataclass
 class ControlConfig:
     mode: str = "dry_run"               # off | dry_run | live (live moves the real mouse)
+    cursor_mode: str = "absolute"       # absolute (hand position = cursor position) | relative
+    cursor_box: str = "activation"      # absolute: "activation" = area placed around the hand when
+                                        # activating; "fixed" = use `box`
+    box_size: tuple = (0.45, 0.4)       # absolute, activation: area size (frame widths, heights)
+    box: tuple = (0.2, 0.15, 0.8, 0.7)  # absolute, fixed: camera area (x0, y0, x1, y1) mapped to the screen
+    cursor_min_cutoff: float = 0.7      # absolute: extra smoothing (lower = steadier, more lag)
+    cursor_beta: float = 8.0
+    absolute_deadzone_px: float = 1.5
+    pinch_debounce_frames: int = 2
     activate_hold_s: float = 0.7
     activate_max_speed: float = 0.15    # palm speed, frame widths per second
     deactivate_after_s: float = 1.5
@@ -93,10 +102,10 @@ class ControlConfig:
     quick_close_s: float = 0.6
     pinch_open_ratio: float = 0.6       # "fingers apart" for the quick close check
     hold_to_grab_s: float = 1.0
-    double_click_s: float = 0.6
+    double_click_s: float = 0.7
     double_click_max_move_px: float = 15.0
     emergency_hotkey: str = "ctrl+alt+cmd"
-    secondary_click: str = "off"        # off | three_finger (off: any pinch is a normal click)
+    secondary_click: str = "triple_pinch"   # triple_pinch | three_finger | off
 
 
 @dataclass
@@ -128,6 +137,8 @@ def _apply(section_obj: Any, values: dict, section: str) -> None:
             value = int(value)
         elif isinstance(current, float):
             value = float(value)
+        elif isinstance(current, tuple):
+            value = tuple(float(v) for v in value)
         setattr(section_obj, key, value)
 
 

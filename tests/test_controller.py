@@ -10,15 +10,18 @@ from gesture_control.poses import Pose
 DT = 1 / 24
 
 
-def hand(pose, x=0.5, y=0.5, pinch=1.0, speed=0.0, facing="palm", tid=1):
-    return SimpleNamespace(track_id=tid, pose=pose, palm=np.array([x, y]), speed=speed,
+def hand(pose, x=0.5, y=0.5, pinch=1.0, speed=0.0, facing="palm", tid=1, raw=None):
+    return SimpleNamespace(track_id=tid, pose=pose, raw_pose=raw or pose, palm=np.array([x, y]), speed=speed,
                            features=SimpleNamespace(pinch_index=pinch, facing=facing),
                            raw=SimpleNamespace(image_size=(1280, 720)))
 
 
 class Script:
-    def __init__(self):
-        self.c = Controller(AppConfig())
+    def __init__(self, **control):
+        cfg = AppConfig()
+        for k, v in control.items():
+            setattr(cfg.control, k, v)
+        self.c = Controller(cfg)
         self.t = 0.0
         self.actions = []
 
@@ -62,7 +65,7 @@ def test_activation_needs_a_still_open_palm():
 
 
 def test_pointing_moves_cursor_relative():
-    s = Script().activate()
+    s = Script(cursor_mode="relative").activate()
     start = s.c.cursor
     s.run(1.0, lambda i, n: hand(Pose.POINT, x=0.4 + 0.1 * i / (n - 1), speed=0.1))
     assert s.c.cursor[0] > start[0] + 100                    # moved right
@@ -71,14 +74,14 @@ def test_pointing_moves_cursor_relative():
 
 
 def test_no_jump_when_pointing_starts_elsewhere():
-    s = Script().activate()
+    s = Script(cursor_mode="relative").activate()
     start = s.c.cursor
     s.run(0.3, lambda i, n: hand(Pose.POINT, x=0.9, y=0.1))  # first frame only anchors
     assert np.allclose(s.c.cursor, start)
 
 
 def test_tiny_jitter_does_not_move():
-    s = Script().activate()
+    s = Script(cursor_mode="relative").activate()
     rng = np.random.default_rng(0)
     start = s.c.cursor
     s.run(2.0, lambda i, n: hand(Pose.POINT, x=0.5 + rng.normal(0, 0.0004), y=0.5 + rng.normal(0, 0.0004)))
@@ -86,7 +89,7 @@ def test_tiny_jitter_does_not_move():
 
 
 def test_pinch_click_and_double_click():
-    s = Script().activate().pinch(0.25)
+    s = Script(secondary_click="off").activate().pinch(0.25)
     assert s.kinds() == ["click"] and s.actions[-1].count == 1
     s.pinch(0.25)
     clicks = [a for a in s.actions if a.kind == "click"]
@@ -122,9 +125,7 @@ def test_slow_drift_into_pinch_never_clicks():
 
 
 def test_three_finger_pinch_is_right_click_only():
-    s = Script()
-    s.c.cfg.control.secondary_click = "three_finger"
-    s.activate()
+    s = Script(secondary_click="three_finger").activate()
     s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
     s.run(0.08, lambda i, n: hand(Pose.PINCH, pinch=0.2))        # index touches first
     s.run(0.5, lambda i, n: hand(Pose.PINCH_TWO, pinch=0.2))     # middle joins
@@ -166,10 +167,10 @@ def test_grab_progress_shows_while_holding_a_pinch():
     assert s.c.grab_progress(s.t) == 0.0 and "grabbing" in s.c.phase_hint(s.t)
 
 
-def test_three_finger_pinch_off_by_default_counts_as_click():
+def test_three_finger_pinch_off_counts_as_click():
     """Second live test: a double pinch with the middle finger curled near the thumb was read
     as a three finger pinch and sent a secondary click."""
-    s = Script().activate()
+    s = Script(secondary_click="off").activate()
     s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
     s.run(0.25, lambda i, n: hand(Pose.PINCH, pinch=0.15))
     s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
@@ -179,8 +180,81 @@ def test_three_finger_pinch_off_by_default_counts_as_click():
 
 
 def test_double_pinch_with_small_opening_still_double_clicks():
-    s = Script().activate().pinch(0.25)
+    s = Script(secondary_click="off").activate().pinch(0.25)
     s.run(0.15, lambda i, n: hand(Pose.POINT, pinch=0.5))       # fingers open only a little
     s.run(0.25, lambda i, n: hand(Pose.PINCH, pinch=0.15))
     s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
     assert [a.count for a in s.actions if a.kind == "click"] == [1, 2]
+
+
+def quick_pinches(s, k, gap=0.2, hold=0.2):
+    s.run(0.3, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    for j in range(k):
+        s.run(hold, lambda i, n: hand(Pose.PINCH, pinch=0.15))
+        s.run(gap, lambda i, n: hand(Pose.POINT, pinch=0.5))
+    s.run(1.0, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    return [(a.kind, a.count) for a in s.actions if a.kind not in ("move", "drag")]
+
+
+def test_triple_pinch_is_secondary_click():
+    s = Script().activate()
+    assert quick_pinches(s, 3) == [("click", 1), ("right_click", 1)]
+
+
+def test_double_pinch_waits_for_a_possible_third():
+    s = Script().activate()
+    assert quick_pinches(s, 2) == [("click", 1), ("click", 2)]
+    a = [x for x in s.actions if x.kind == "click"]
+    assert len(a) == 2
+
+
+def test_fast_double_pinch_at_15_fps_is_not_merged():
+    """Second live test: with the 3 frame stabilizer, two quick pinches at 15 fps merged
+    into one. The raw pose with a 2 frame debounce separates them."""
+    import tests.test_controller as m
+    old = m.DT
+    m.DT = 1 / 15
+    try:
+        s = Script(secondary_click="off").activate()
+        s.run(0.3, lambda i, n: hand(Pose.POINT, pinch=0.8))
+        for _ in range(2):
+            # stabilized pose would still say PINCH through the short opening; raw says otherwise
+            s.run(0.2, lambda i, n: hand(Pose.PINCH, pinch=0.15))
+            s.run(0.14, lambda i, n: hand(Pose.PINCH, raw=Pose.NONE, pinch=0.5))
+        s.run(0.5, lambda i, n: hand(Pose.POINT, pinch=0.8))
+        assert [(a.kind, a.count) for a in s.actions if a.kind != "move"] == [("click", 1), ("click", 2)]
+    finally:
+        m.DT = old
+
+
+def test_absolute_cursor_matches_hand_position():
+    s = Script(cursor_box="fixed").activate()
+    box = s.c.cfg.control.box
+    s.run(1.0, lambda i, n: hand(Pose.POINT, x=box[0], y=box[1]))          # top left corner
+    assert s.c.cursor[0] < 5 and s.c.cursor[1] < 5
+    s.run(1.0, lambda i, n: hand(Pose.POINT, x=0.99, y=0.99))              # past the box: clamped
+    assert s.c.cursor[0] > s.c.screen[0] - 5 and s.c.cursor[1] > s.c.screen[1] - 5
+    s.run(1.0, lambda i, n: hand(Pose.POINT, x=0.5, y=(box[1] + box[3]) / 2))
+    assert abs(s.c.cursor[0] - s.c.screen[0] / 2) < 5
+
+
+def test_absolute_cursor_is_steady_when_hand_jitters():
+    s = Script().activate()
+    rng = np.random.default_rng(1)
+    s.run(1.0, lambda i, n: hand(Pose.POINT))
+    start = s.c.cursor
+    s.run(2.0, lambda i, n: hand(Pose.POINT, x=0.5 + rng.normal(0, 0.001), y=0.5 + rng.normal(0, 0.001)))
+    assert np.hypot(s.c.cursor[0] - start[0], s.c.cursor[1] - start[1]) < 6
+
+
+def test_box_placed_at_activation_without_cursor_jump():
+    s = Script()
+    s.run(1.0, lambda i, n: hand(Pose.OPEN_PALM, x=0.75, y=0.6))
+    assert s.c.state == State.ACTIVE
+    x0, y0, x1, y1 = s.c.box
+    assert x0 < 0.75 < x1 and y0 < 0.6 < y1 and x1 <= 1.0
+    start = s.c.cursor
+    s.run(0.5, lambda i, n: hand(Pose.POINT, x=0.75, y=0.6))
+    assert np.hypot(s.c.cursor[0] - start[0], s.c.cursor[1] - start[1]) < 10   # no jump
+    s.run(1.0, lambda i, n: hand(Pose.POINT, x=x0, y=y0))                     # box corner = screen corner
+    assert s.c.cursor[0] < 5 and s.c.cursor[1] < 5

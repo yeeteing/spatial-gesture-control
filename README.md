@@ -29,11 +29,11 @@ cd spatial-gesture-control
 | Gesture | Action |
 |---|---|
 | Open palm facing the camera, held still 0.7 s | activate (status turns ACTIVE) |
-| Point with the index finger and move the hand | move the cursor (trackpad style) |
+| Point with the index finger and move the hand | move the cursor: it sits where your hand is, inside an area set around your hand when you activate |
 | Quick pinch (thumb and index tips) and release | click |
 | Two quick pinches | double click |
 | Pinch held 1 s, move, release | grab, drag, drop |
-| Thumb on index and middle tips (three finger pinch) | secondary click |
+| Three quick pinches | secondary click |
 | Lower both hands for 1.5 s | deactivate |
 | Hold Control + Option + Command, or `x` in the window | emergency stop (again to resume) |
 

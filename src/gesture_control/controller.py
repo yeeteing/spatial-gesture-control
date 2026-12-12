@@ -25,6 +25,7 @@ from typing import Deque, List, Optional, Sequence, Tuple
 import numpy as np
 
 from .config import AppConfig
+from .filters import OneEuroFilter
 from .poses import Pose
 
 
@@ -55,7 +56,7 @@ class _Pinch:
     start: float
     valid: bool                  # closed quickly; otherwise ignored completely
     grabbed: bool = False
-    double: bool = False         # started soon after the previous click: a double click
+    double: bool = False         # chained to the previous pinch (double or triple pinch)
 
 
 @dataclass
@@ -72,9 +73,21 @@ class Controller:
     freeze_until: float = 0.0
     pinch: Optional[_Pinch] = None
     last_pose: Pose = Pose.NONE
-    last_click: Optional[Tuple[float, float, float]] = None     # t, x, y
+    box: Optional[Tuple[float, float, float, float]] = None     # absolute mode area, set at activation
+    fast_pinch: bool = False
+    flip_run: int = 0
+    chain: int = 0                                              # pinches in the current multi pinch
+    chain_at: Optional[Tuple[float, float, float]] = None       # t, x, y of the last release
+    pending: Optional[Tuple[float, float, float]] = None        # double click held for a possible third pinch
     ratios: Deque[Tuple[float, float]] = field(default_factory=lambda: deque(maxlen=90))
     log: Deque[str] = field(default_factory=lambda: deque(maxlen=6))
+    cursor_filter: OneEuroFilter = None  # type: ignore[assignment]
+
+    def __post_init__(self):
+        c = self.cfg.control
+        # Absolute mode multiplies hand jitter by about 2 (box to screen), so it gets an extra
+        # adaptive smoothing stage in box units: heavy when still, light when moving.
+        self.cursor_filter = OneEuroFilter(c.cursor_min_cutoff, c.cursor_beta, 1.0)
 
     # ---- public -------------------------------------------------------------------------
     def emergency_stop(self) -> List[Action]:
@@ -123,10 +136,11 @@ class Controller:
         if self.state == State.INACTIVE:          # just deactivated
             return self._logged(acts)
         hand = self._control_hand(hands)
-        if hand is None:
+        if hand is not None:
+            acts += self._update_hand(hand, t)
+        else:
             self.last_palm = None
-            return self._logged(acts)
-        acts += self._update_hand(hand, t)
+        acts += self._flush_pending(t)
         return self._logged(acts)
 
     # ---- activation ---------------------------------------------------------------------
@@ -141,6 +155,8 @@ class Controller:
             return []
         if t - self.activate_since >= c.activate_hold_s:
             self.state = State.ACTIVE
+            hand = next(h for h in cand if h.track_id == self.activate_id)
+            self.box = self._place_box(hand.palm)
             self.control_id = self.activate_id
             self.activate_since = self.activate_id = None
             self.lowered_since = None
@@ -185,55 +201,114 @@ class Controller:
         return None
 
     # ---- cursor and clicks --------------------------------------------------------------
+    def _pinch_state(self, h) -> bool:
+        """Pinch on/off from the raw pose, debounced by pinch_debounce_frames.
+
+        The pose stabilizer needs 3 frames; at 15 fps that is 0.2 s at each edge, which
+        merged the two pinches of a double pinch into one in the second live test.
+        """
+        raw = h.raw_pose in (Pose.PINCH, Pose.PINCH_TWO)
+        if raw == self.fast_pinch:
+            self.flip_run = 0
+        else:
+            self.flip_run += 1
+            if self.flip_run >= self.cfg.control.pinch_debounce_frames:
+                self.fast_pinch, self.flip_run = raw, 0
+        return self.fast_pinch
+
     def _update_hand(self, h, t: float) -> List[Action]:
         c = self.cfg.control
         acts: List[Action] = []
         self.ratios.append((t, float(h.features.pinch_index)))
-        pose, prev = h.pose, self.last_pose
-        if pose == Pose.PINCH_TWO and c.secondary_click != "three_finger":
-            pose = Pose.PINCH
+        pinched = self._pinch_state(h)
+        if pinched:
+            pose = Pose.PINCH_TWO if (c.secondary_click == "three_finger" and h.raw_pose == Pose.PINCH_TWO) \
+                else Pose.PINCH
+        else:
+            pose = h.pose if h.pose not in (Pose.PINCH, Pose.PINCH_TWO) else Pose.NONE
+        prev = self.last_pose
         self.last_pose = pose
 
         # Pinch transitions.
         if pose in (Pose.PINCH, Pose.PINCH_TWO) and prev not in (Pose.PINCH, Pose.PINCH_TWO):
-            self.pinch = _Pinch(t, self._closed_quickly(t))
-            # Like a mouse, the gap is measured from the previous click to this press.
-            if self.last_click is not None:
-                lt, lx, ly = self.last_click
-                self.pinch.double = (t - lt <= c.double_click_s and
-                                     np.hypot(self.cursor[0] - lx, self.cursor[1] - ly) <= c.double_click_max_move_px)
-                # Between the two pinches of a double click the fingers open only a little
-                # (0.6 in the second live test), so the second pinch needs no quick close.
-                if self.pinch.double:
-                    self.pinch.valid = True
+            chained = self._chained(t)
+            # The fingers open only a little between the pinches of a double or triple pinch
+            # (about 0.6 in the second live test), so a chained pinch needs no quick close.
+            self.pinch = _Pinch(t, chained or self._closed_quickly(t), double=chained)
             self.freeze_until = t + c.click_freeze_s
             if self.pinch.valid and pose == Pose.PINCH_TWO:
                 acts.append(Action("right_click", *self.cursor))
         elif pose == Pose.PINCH_TWO and prev == Pose.PINCH and self.pinch and not self.pinch.grabbed:
-            # The middle finger joined: a secondary click, not a primary one.
-            if self.pinch.valid:
+            if self.pinch.valid:                 # three_finger mode: the middle finger joined
                 acts.append(Action("right_click", *self.cursor))
-                self.pinch.valid = False         # no primary click on release
+                self.pinch.valid = False
         elif pose not in (Pose.PINCH, Pose.PINCH_TWO) and self.pinch is not None:
             acts += self._end_pinch(t)
 
         if self.pinch and self.pinch.valid and not self.pinch.grabbed and pose == Pose.PINCH \
                 and t - self.pinch.start >= c.hold_to_grab_s:
+            acts += self._flush_pending(t, force=True)
+            self.chain = 0
             self.pinch.grabbed = True
             acts.append(Action("down", *self.cursor, note="grab"))
 
-        # Cursor motion (trackpad style: relative to the previous palm position).
         moving = pose == Pose.POINT or (self.pinch is not None and self.pinch.valid and t >= self.freeze_until)
         if not moving:
             self.last_palm = None
             return acts
+        if c.cursor_mode == "absolute":
+            new = self._absolute_target(h, t)
+            if new is None:
+                return acts
+        else:
+            new = self._relative_target(h)
+            if new is None:
+                return acts
+        self.cursor = new
+        dragging = self.pinch is not None and self.pinch.grabbed
+        acts.append(Action("drag" if dragging else "move", *new))
+        return acts
+
+    def _absolute_target(self, h, t: float) -> Optional[Tuple[float, float]]:
+        """Map a box in the camera view to the whole screen, so the hand never has to leave
+        the frame to reach a screen edge, and the cursor sits where the hand is."""
+        c = self.cfg.control
+        bx0, by0, bx1, by1 = self.box if self.box is not None else c.box
+        u = (float(h.palm[0]) - bx0) / max(bx1 - bx0, 1e-6)
+        v = (float(h.palm[1]) - by0) / max(by1 - by0, 1e-6)
+        if self.last_palm is None:          # (re)entering: no lag from old positions
+            self.cursor_filter.reset()
+        f = self.cursor_filter(np.clip([u, v], 0.0, 1.0), t)
+        fx, fy = float(f[0]) * (self.screen[0] - 1), float(f[1]) * (self.screen[1] - 1)
+        self.last_palm = np.asarray(h.palm, dtype=float)
+        if np.hypot(fx - self.cursor[0], fy - self.cursor[1]) < c.absolute_deadzone_px:
+            return None
+        return fx, fy
+
+    def _place_box(self, palm) -> Optional[Tuple[float, float, float, float]]:
+        """Put the absolute mode area around the hand at activation, positioned so the
+        hand maps to where the cursor already is (no jump). In the live tests the right hand
+        stayed at x 0.6 to 0.85 of the frame, so a box fixed in the middle was out of reach."""
+        c = self.cfg.control
+        if c.cursor_box != "activation":
+            return None
+        bw, bh = c.box_size
+        u = self.cursor[0] / max(self.screen[0] - 1, 1)
+        v = self.cursor[1] / max(self.screen[1] - 1, 1)
+        x0 = float(np.clip(palm[0] - u * bw, 0.0, 1.0 - bw))
+        y0 = float(np.clip(palm[1] - v * bh, 0.0, 1.0 - bh))
+        return (x0, y0, x0 + bw, y0 + bh)
+
+    def _relative_target(self, h) -> Optional[Tuple[float, float]]:
+        """Trackpad style: move by how much the palm moved since the last frame."""
+        c = self.cfg.control
         palm = np.asarray(h.palm, dtype=float)
         if self.last_palm is None:
             self.last_palm = palm
-            return acts
+            return None
         d = palm - self.last_palm
         if np.hypot(*d) < c.deadzone:
-            return acts                           # keep accumulating tiny motion
+            return None                           # keep accumulating tiny motion
         self.last_palm = palm
         w, hgt = getattr(h.raw, "image_size", (16, 9))
         aspect = (hgt / w) if w > 1 else 9 / 16
@@ -241,10 +316,7 @@ class Controller:
         gain = c.gain_min + (c.gain_max - c.gain_min) * k
         x = float(np.clip(self.cursor[0] + d[0] * gain * self.screen[0], 0, self.screen[0] - 1))
         y = float(np.clip(self.cursor[1] + d[1] * aspect * gain * self.screen[0], 0, self.screen[1] - 1))
-        self.cursor = (x, y)
-        dragging = self.pinch is not None and self.pinch.grabbed
-        acts.append(Action("drag" if dragging else "move", x, y))
-        return acts
+        return x, y
 
     def _closed_quickly(self, t: float) -> bool:
         c = self.cfg.control
@@ -253,15 +325,46 @@ class Controller:
         apart = sum(r >= c.pinch_open_ratio for (tt, r) in self.ratios if t - tt <= c.quick_close_s)
         return apart >= 2
 
+    def _chained(self, t: float) -> bool:
+        """This press follows the previous pinch release closely: part of a multi pinch."""
+        if self.chain == 0 or self.chain_at is None:
+            return False
+        lt, lx, ly = self.chain_at
+        c = self.cfg.control
+        return t - lt <= c.double_click_s and \
+            np.hypot(self.cursor[0] - lx, self.cursor[1] - ly) <= c.double_click_max_move_px
+
     def _end_pinch(self, t: float) -> List[Action]:
         p, self.pinch = self.pinch, None
         if p is None or not p.valid:
             return []
         if p.grabbed:
             return [Action("up", *self.cursor, note="drop")]
-        count = 2 if p.double else 1
-        self.last_click = None if count == 2 else (t, *self.cursor)
-        return [Action("click", *self.cursor, count=count)]
+        n = self.chain + 1 if p.double else 1
+        self.chain, self.chain_at = n, (t, *self.cursor)
+        triple = self.cfg.control.secondary_click == "triple_pinch"
+        if n == 1:
+            return [Action("click", *self.cursor, count=1)]
+        if n == 2 and triple:
+            # Wait briefly: a third pinch makes it a secondary click instead. The single
+            # click already went out, which selects the item, as a real right click does.
+            self.pending = (t, *self.cursor)
+            return []
+        if n == 2:
+            self.chain = 0
+            return [Action("click", *self.cursor, count=2)]
+        self.pending, self.chain = None, 0       # third pinch
+        return [Action("right_click", *self.cursor, note="triple pinch")]
+
+    def _flush_pending(self, t: float, force: bool = False) -> List[Action]:
+        """Send a held back double click once no third pinch can follow."""
+        if self.pending is None:
+            return []
+        pt, px, py = self.pending
+        if not force and (self.pinch is not None or t - pt <= self.cfg.control.double_click_s):
+            return []
+        self.pending, self.chain = None, 0
+        return [Action("click", px, py, count=2)]
 
     def _release_all(self) -> List[Action]:
         acts = []
@@ -270,6 +373,8 @@ class Controller:
         self.pinch = None
         self.last_palm = None
         self.last_pose = Pose.NONE
+        self.fast_pinch, self.flip_run = False, 0
+        self.pending, self.chain = None, 0
         return acts
 
     def _logged(self, acts: List[Action]) -> List[Action]:
