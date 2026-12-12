@@ -47,6 +47,21 @@ What the GIFs show (checked frame by frame):
   now "pinch and move" (like a mouse) instead of "hold 1 s", because the user's click
   pinches last about 1 s. Double and triple pinch accept up to 1 s between pinches.
 
+## Decisions (2026-12-12, chat session)
+
+* One click launcher: a Dock app pulls the latest version and starts live control in
+  Terminal (keeps Terminal's camera and Accessibility permissions). Built first.
+* Magnetic snapping onto nearby clickable targets (macOS accessibility information), with
+  the target highlighted.
+* Instant graded glow: reacts as soon as the fingers start closing, full only when they
+  touch; the click result is shown separately once decided; a resting hand shows at most a
+  faint hint. The debug window (with words like click) is debug output, now only with --debug.
+* Pointing and pinching should work from any natural hand direction.
+* Experiment (not a feature yet): eye tracking for the rough area, finger for fine position,
+  pinch to click, starting with an accuracy measurement on the MacBook camera.
+* Ideas only (Notion): depth or infrared camera for the dark room, Apple Watch double tap
+  as click (dropped for now), HeyCyan glasses as a head mounted camera.
+
 ## Open questions (need your decision)
 
 1. **"Pointing at it" (gesture 1).** The cursor activates "when the camera detects you pointing

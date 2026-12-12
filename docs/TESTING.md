@@ -80,6 +80,26 @@ the trackpad and the emergency hotkey in mind (hold Control + Option + Command).
 
 Record a session for tuning: `./run.sh --live --record recordings/phase2.jsonl`.
 
+## 4c. Test six checklist (launcher, glow, snapping, hand angle)
+
+Start from the Dock app (`./scripts/make_launcher.sh` once). No debug window appears;
+add `--debug` to `./run.sh` (or `./launch.command --live --debug`) to see it.
+
+| # | Do this | Expect |
+|---|---|---|
+| 1 | Click the Dock icon | Terminal opens, updates, starts; a pill at the top center says "Open palm to start" |
+| 2 | Open palm, hold still | the pill fills, then "Gesture control on" |
+| 3 | Point, then slowly close thumb and index | a ring at the cursor appears at once and closes in as the fingers approach |
+| 4 | Let them touch | the ring turns into a solid white dot; on release "CLICK" shows |
+| 5 | Two pinches | one dot, then two dots; "DOUBLE CLICK" shows about 1 s after the second release |
+| 6 | Rest the hand, fingers loosely together, not pointing | at most a faint grey ring; nothing clicks |
+| 7 | Move the cursor near a Dock icon, a Finder folder or a button | it jumps onto it and a blue frame highlights it; shaking stays on it |
+| 8 | Pinch on a highlighted folder | it is clicked even if the hand shakes |
+| 9 | Point the index straight at the camera and pinch | pointing and pinching still recognized (record it) |
+| 10 | Control + C in Terminal | quits; the glow and pill disappear |
+
+Record: `./launch.command --live --record recordings/phase2f.jsonl`.
+
 ## 5. Results so far
 
 See `DEVLOG.md`.

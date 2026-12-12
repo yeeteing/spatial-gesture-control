@@ -349,3 +349,27 @@ with pinch idx 0.42 (fingers visibly apart) because the calibrated release point
 * Replays: phase2d 9 clicks, 3 double clicks, 1 secondary click, no drags; phase2b no
   accidental drags (before: four 0.07 s drags). Relaxed calibration step: nothing.
 Tests: 66 pass.
+
+## 2026-12-12 Decisions from a chat session: launcher, glow, snapping, hand angle
+* **Launcher:** `launch.command` (pull fast forward only, refresh .venv when requirements
+  change, `./run.sh --live`) and `scripts/make_launcher.sh`, which builds a small
+  AppleScript app running `open -a Terminal launch.command`. Running inside Terminal keeps
+  its camera and Accessibility permissions; Launch Services avoids an Automation prompt.
+* **Glow:** `Controller.glow(t)` decides from the current frame only: ring level from the
+  thumb to index ratio (0 at 0.6, 0.9 near the pinch threshold), 1.0 only while the pinch
+  is on; result shown separately once decided; a hand that has not pointed within 0.6 s
+  gets at most a faint hint. `glow.py` draws it in borderless, click through AppKit windows
+  above everything (no images involved). Replays: the ring starts 0.07 to 0.14 s before a
+  pinch registers. The debug window now only appears with `--debug` (or if the glow fails).
+* **Snapping:** `snap.Snapper` (pure, with hysteresis 28/44 pt; axes snap only for targets
+  under 240 x 120 pt, so a list row snaps vertically only) and `snap.AXTargetFinder`, which
+  samples 9 points around the cursor with AXUIElementCopyElementAtPosition in a background
+  thread and walks up to a clickable role. Clicks land on the target center.
+* **Hand angle test:** rotated the real POINT and PINCH frames of phase2d/2e so the index
+  points toward the camera and reprojected them. POINT held at every angle (3D joint
+  angles do not change). PINCH collapsed: 100% at 30 degrees, 70% at 50, 10% at 70, 9% at
+  90, because the image pinch ratio was divided by the 2D wrist to knuckle length, which
+  foreshortens. Now the image scale comes from the least foreshortened palm segment:
+  100% / 100% / 81% / 75%. Replays of the real sessions give identical actions. Limit: the
+  simulation cannot show how MediaPipe itself copes when the thumb is hidden.
+Tests: 76 pass.

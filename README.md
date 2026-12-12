@@ -53,6 +53,25 @@ You can also double click `launch.command` in Finder.
 | Lower both hands for 1.5 s | deactivate |
 | Hold Control + Option + Command, or `x` in the window | emergency stop (again to resume) |
 
+### On screen feedback
+
+The finished product shows no window. Feedback is drawn over everything, click through:
+* **Glow at the cursor:** a ring appears the moment thumb and index start closing and closes
+  in as they approach; it becomes a solid dot only when they touch (the only moment that
+  counts as a pinch). Dots below it count the pinches of a double or triple pinch. The
+  result (CLICK, DOUBLE CLICK, RIGHT CLICK, GRAB, DROP) appears separately once decided.
+  A resting hand that is not pointing shows at most a faint grey ring.
+* **Magnetic snapping:** near an icon, button, folder, link or list row the cursor snaps onto
+  it and a blue frame highlights it, so hand shake does not matter (uses the macOS
+  accessibility information; `snap = false` in `[control]` turns it off).
+* **Status pill** at the top center: how to start, on, turning off, stopped.
+
+`--debug` also shows the debug window (camera view, skeleton, poses and the action log).
+Without the glow (not macOS, or `glow = false`) the window is shown as before.
+
+Pointing and pinching are measured from the 3D hand model, so they also work with the index
+pointing at the camera (see DEVLOG, hand angle test).
+
 A pinch only counts when the fingers close quickly from apart, so a relaxed hand resting the
 thumb on the index never clicks. The first live run makes macOS ask for Accessibility
 permission: System Settings > Privacy & Security > Accessibility > Terminal on, then quit and
