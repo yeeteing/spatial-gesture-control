@@ -373,3 +373,14 @@ Tests: 66 pass.
   100% / 100% / 81% / 75%. Replays of the real sessions give identical actions. Limit: the
   simulation cannot show how MediaPipe itself copes when the thumb is hidden.
 Tests: 76 pass.
+
+## 2026-12-12 Recordings tracked on purpose, compressed
+User decision: keep recordings in this repo, in recordings/, tracked properly instead of
+force added against the ignore rule; revisit past about 100 MB.
+* .gitignore now ignores recordings/* except *.jsonl.gz and README.md (plain files and
+  snapshot images stay local).
+* The 8 existing recordings were gzip compressed: 6.6 MB to 2.0 MB. Old history unchanged.
+* Recorder, replay and calibration read and write .gz transparently; calibration now saves
+  .jsonl.gz. scripts/push_recording.sh compresses, commits only that file, and pushes.
+* Replays of phase2d.jsonl.gz and phase2e.jsonl.gz give the same actions as before.
+Tests: 77 pass.

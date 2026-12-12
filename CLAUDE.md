@@ -60,8 +60,10 @@ Follow these rules for every change. No dash characters in messages or descripti
   unrelated changes.
 
 **Recordings**
-* Do not commit or force add recordings to main. Where they live instead is an open
-  question for the user (proposed 2026-12-12); do not move existing ones until decided.
+* Recordings live in `recordings/`, tracked on purpose and gzip compressed (`.jsonl.gz`);
+  plain `.jsonl` files and images there stay ignored. Never force add. New ones go in with
+  `scripts/push_recording.sh FILE "what was tested and seen"`.
+* Revisit this (user decision 2026-12-12) only if the folder grows past about 100 MB.
 
 **History**
 * Never rewrite published history on main (no force push) without the user's explicit OK.

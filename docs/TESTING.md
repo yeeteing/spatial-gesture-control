@@ -98,7 +98,8 @@ add `--debug` to `./run.sh` (or `./launch.command --live --debug`) to see it.
 | 9 | Point the index straight at the camera and pinch | pointing and pinching still recognized (record it) |
 | 10 | Control + C in Terminal | quits; the glow and pill disappear |
 
-Record: `./launch.command --live --record recordings/phase2f.jsonl`.
+Record: `./launch.command --live --record recordings/phase2f.jsonl`, then send it with
+`./scripts/push_recording.sh recordings/phase2f.jsonl "live test 6, what you saw"`.
 
 ## 5. Results so far
 

@@ -25,6 +25,7 @@ from .config import CALIBRATION_CONFIG, PROJECT_ROOT, AppConfig
 from .features import compute_features
 from .hand import RawHand
 from .poses import Pose
+from .recorder import open_text
 from .tracking import HandTracker
 
 
@@ -116,7 +117,7 @@ class Calibrator:
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", encoding="utf-8") as fh:
+        with open_text(path, "w") as fh:
             for key, rows in self.samples.items():
                 for t, h in rows:
                     fh.write(json.dumps({"step": key, "t": round(t, 4), "size": list(h.image_size),
@@ -125,7 +126,7 @@ class Calibrator:
 
 def load_samples(path: Path) -> Dict[str, List[Tuple[float, RawHand]]]:
     out: Dict[str, List[Tuple[float, RawHand]]] = {s.key: [] for s in STEPS}
-    with open(path, encoding="utf-8") as fh:
+    with open_text(path) as fh:
         for line in fh:
             if line.strip():
                 r = json.loads(line)
@@ -390,7 +391,7 @@ def run_calibration(cfg: AppConfig, source, detector, show_window: bool = True) 
         if show_window:
             cv2.destroyAllWindows()
             cv2.waitKey(1)
-    rec = PROJECT_ROOT / "recordings" / f"calibration_{time.strftime('%Y%m%d_%H%M%S')}.jsonl"
+    rec = PROJECT_ROOT / "recordings" / f"calibration_{time.strftime('%Y%m%d_%H%M%S')}.jsonl.gz"
     cal.save(rec)
     report, sugg = analyze_calibration(cal.samples, cfg)
     write_calibration(sugg)
