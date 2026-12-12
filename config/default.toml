@@ -75,6 +75,11 @@ cursor_min_cutoff = 0.7        # absolute: extra smoothing; lower = steadier but
 cursor_beta = 8.0              # absolute: higher = less lag when moving fast
 absolute_deadzone_px = 1.5     # absolute: ignore cursor changes smaller than this
 pinch_debounce_frames = 2      # frames a pinch (or its release) must last; 3 merged double pinches at 15 fps
+release_rise = 0.15            # a pinch is released when thumb and index open this much from their
+                               # closest point in that pinch (follows your own pinch style)
+press_drop = 0.12              # during a double/triple pinch, closing again this much is the next pinch
+click_lookback_s = 0.3         # a click lands where you pointed this long before the pinch registered
+tip_learn_min_ratio = 0.7      # the fingertip position is followed only while it is away from the thumb
 activate_hold_s = 0.7          # hold an open palm (facing the camera, still) this long to activate
 activate_max_speed = 0.15      # palm must move slower than this (frame widths per second)
 deactivate_after_s = 1.5       # no raised hand for this long: deactivate
@@ -88,11 +93,11 @@ quick_close_s = 0.6            # a pinch counts only if the fingers were apart w
 pinch_open_ratio = 0.6         # ... clearly apart: thumb to index distance over palm size, 2+ frames
 grab_mode = "move"             # move: pinch, then move the hand to drag (a pinch held still is a
                                # click, however long); hold: pinch held hold_to_grab_s grabs
-drag_start_distance = 0.035    # move: hand travel while pinched that starts a drag (frame widths)
+drag_start_distance = 0.06     # move: hand travel while pinched that starts a drag (frame widths)
 hold_to_grab_s = 1.0           # hold mode only
 double_click_s = 1.0           # next pinch starts within this time after the last release: double/triple
                                # (fourth live test: about 1 to 1.5 s between the user's pinches)
-double_click_max_move_px = 15.0
+double_click_max_move_px = 40.0   # cursor may move this much between the pinches of a double/triple
 # Secondary click gesture (user decision 2026-12-12): "triple_pinch" = three quick pinches.
 # The double click is held back up to double_click_s to see whether a third pinch follows.
 # "three_finger" (thumb on index + middle) read curled fingers as a fist; "off" disables it.

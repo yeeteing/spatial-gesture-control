@@ -92,6 +92,10 @@ class ControlConfig:
     cursor_beta: float = 8.0
     absolute_deadzone_px: float = 1.5
     pinch_debounce_frames: int = 2
+    release_rise: float = 0.15          # pinch released when the fingers open this much from their closest
+    press_drop: float = 0.12            # within a multi pinch: closing this much again is the next press
+    click_lookback_s: float = 0.3       # a click lands where the cursor was this long before the press
+    tip_learn_min_ratio: float = 0.7    # fingertip offset is learned only with thumb and index this far apart
     activate_hold_s: float = 0.7
     activate_max_speed: float = 0.15    # palm speed, frame widths per second
     deactivate_after_s: float = 1.5
@@ -104,10 +108,10 @@ class ControlConfig:
     quick_close_s: float = 0.6
     pinch_open_ratio: float = 0.6       # "fingers apart" for the quick close check
     grab_mode: str = "move"             # move: pinch and move to drag | hold: hold hold_to_grab_s
-    drag_start_distance: float = 0.035  # move: palm travel while pinched that starts a drag
+    drag_start_distance: float = 0.06  # move: palm travel while pinched that starts a drag
     hold_to_grab_s: float = 1.0
     double_click_s: float = 1.0
-    double_click_max_move_px: float = 15.0
+    double_click_max_move_px: float = 40.0
     emergency_hotkey: str = "ctrl+alt+cmd"
     secondary_click: str = "triple_pinch"   # triple_pinch | three_finger | off
 

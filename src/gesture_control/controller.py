@@ -77,6 +77,9 @@ class Controller:
     last_pose: Pose = Pose.NONE
     box: Optional[Tuple[float, float, float, float]] = None     # absolute mode area, set at activation
     tip_offset: Optional[np.ndarray] = None
+    vmin: float = 0.0
+    vmax: float = 0.0
+    cursor_hist: Deque[Tuple[float, float, float]] = field(default_factory=lambda: deque(maxlen=60))
     drag_distance: float = 0.0
     fast_pinch: bool = False
     flip_run: int = 0
@@ -210,19 +213,38 @@ class Controller:
         return None
 
     # ---- cursor and clicks --------------------------------------------------------------
-    def _pinch_state(self, h) -> bool:
-        """Pinch on/off from the raw pose, debounced by pinch_debounce_frames.
+    def _pinch_state(self, h, t: float) -> bool:
+        """Pinch on/off, debounced by pinch_debounce_frames.
 
-        The pose stabilizer needs 3 frames; at 15 fps that is 0.2 s at each edge, which
-        merged the two pinches of a double pinch into one in the second live test.
+        Press: the raw pose is a pinch. Release: the fingers open by release_rise from the
+        closest they got in this pinch (or the raw pose ends with the fingers apart). Within
+        a multi pinch, closing again by press_drop counts as the next press.
+
+        Fifth live test: between the pinches of a double or triple pinch the fingers opened
+        only to about 0.42 to 0.5, inside the fixed hysteresis band (0.35 on, 0.44 off), so
+        the pinches merged into one and hand motion turned it into a drag. Relative changes
+        follow the user's own pinch style. (The pose stabilizer is not used: at 15 fps its
+        3 frames merged quick pinches in the second live test.)
         """
+        c, pc = self.cfg.control, self.cfg.pose
+        r = float(h.features.pinch_index)
         raw = h.raw_pose in (Pose.PINCH, Pose.PINCH_TWO)
-        if raw == self.fast_pinch:
+        if self.fast_pinch:
+            self.vmin = min(self.vmin, r)
+            want = not (r >= self.vmin + c.release_rise or (not raw and r >= pc.pinch_off_ratio))
+        else:
+            self.vmax = max(self.vmax, r)
+            in_chain = self.chain > 0 and self.chain_at is not None and t - self.chain_at[0] <= c.double_click_s
+            again = (in_chain and r <= self.vmax - c.press_drop and r <= pc.pinch_off_ratio
+                     and h.features.index_reach >= pc.pinch_min_index_reach)
+            want = raw or again
+        if want == self.fast_pinch:
             self.flip_run = 0
         else:
             self.flip_run += 1
-            if self.flip_run >= self.cfg.control.pinch_debounce_frames:
-                self.fast_pinch, self.flip_run = raw, 0
+            if self.flip_run >= c.pinch_debounce_frames:
+                self.fast_pinch, self.flip_run = want, 0
+                self.vmin = self.vmax = r
         return self.fast_pinch
 
     def _update_hand(self, h, t: float) -> List[Action]:
@@ -230,7 +252,8 @@ class Controller:
         acts: List[Action] = []
         self.ratios.append((t, float(h.features.pinch_index)))
         self.poses.append((t, h.pose))
-        pinched = self._pinch_state(h)
+        self.cursor_hist.append((t, *self.cursor))
+        pinched = self._pinch_state(h, t)
         if pinched:
             pose = Pose.PINCH_TWO if (c.secondary_click == "three_finger" and h.raw_pose == Pose.PINCH_TWO) \
                 else Pose.PINCH
@@ -244,8 +267,15 @@ class Controller:
             chained = self._chained(t)
             # The fingers open only a little between the pinches of a double or triple pinch
             # (about 0.6 in the second live test), so a chained pinch needs no quick close.
+            # Click where the finger pointed before it started closing: the fingertip
+            # drifts toward the thumb during the pinch (fifth live test: "the cursor did
+            # not freeze when I pointed at a folder and clicked").
+            at = self._cursor_before(t - c.click_lookback_s)
+            if np.hypot(at[0] - self.cursor[0], at[1] - self.cursor[1]) > 0.5:
+                self.cursor = at
+                acts.append(Action("move", *at))
             self.pinch = _Pinch(t, chained or self._closed_quickly(t), double=chained,
-                                palm0=np.asarray(h.palm, dtype=float), at=self.cursor)
+                                palm0=np.asarray(h.palm, dtype=float), at=at)
             self.drag_distance = 0.0
             self.freeze_until = t + c.click_freeze_s
             if self.pinch.valid and pose == Pose.PINCH_TWO:
@@ -264,7 +294,10 @@ class Controller:
                 # Like a mouse: a pinch held still is a click however long it lasts; moving
                 # the hand while pinching drags. (Second to fourth live tests: the user held
                 # most click pinches about 1 s, which the 1 s hold rule turned into grabs.)
-                start_grab = t >= self.freeze_until and self.drag_distance >= c.drag_start_distance
+                # Only while the fingers are still firmly together: the hand often moves
+                # away while opening, which started 0.07 s drags in the replays.
+                firm = float(h.features.pinch_index) <= self.vmin + c.release_rise / 2
+                start_grab = t >= self.freeze_until and self.drag_distance >= c.drag_start_distance and firm
             else:
                 start_grab = t - p.start >= c.hold_to_grab_s
             if start_grab:
@@ -310,6 +343,15 @@ class Controller:
             return None
         return fx, fy
 
+    def _cursor_before(self, t: float) -> Tuple[float, float]:
+        best = None
+        for tt, x, y in self.cursor_hist:
+            if tt <= t:
+                best = (x, y)
+        if best is None and self.cursor_hist:
+            best = self.cursor_hist[0][1:]
+        return best if best is not None else self.cursor
+
     def _pointer(self, h) -> Tuple[float, float]:
         """The point that drives the absolute cursor.
 
@@ -321,7 +363,9 @@ class Controller:
         if self.cfg.control.cursor_point != "fingertip":
             return float(palm[0]), float(palm[1])
         tip = getattr(h, "index_tip", None)
-        if h.pose == Pose.POINT and tip is not None:
+        # Learn the offset only while the finger is clearly away from the thumb, so a
+        # closing pinch does not drag the cursor along.
+        if h.pose == Pose.POINT and tip is not None and h.features.pinch_index >= self.cfg.control.tip_learn_min_ratio:
             off = np.asarray(tip, dtype=float) - palm
             self.tip_offset = off if self.tip_offset is None else 0.7 * self.tip_offset + 0.3 * off
         if self.tip_offset is None:

@@ -12,7 +12,7 @@ DT = 1 / 24
 
 def hand(pose, x=0.5, y=0.5, pinch=1.0, speed=0.0, facing="palm", tid=1, raw=None):
     return SimpleNamespace(track_id=tid, pose=pose, raw_pose=raw or pose, palm=np.array([x, y]), speed=speed,
-                           features=SimpleNamespace(pinch_index=pinch, facing=facing),
+                           features=SimpleNamespace(pinch_index=pinch, facing=facing, index_reach=1.5),
                            raw=SimpleNamespace(image_size=(1280, 720)))
 
 
@@ -45,7 +45,7 @@ class Script:
 
     def pinch(self, hold_s, then=Pose.POINT, x0=0.5, x1=0.5):
         # fingers apart, then a quick close, held, then released
-        self.run(0.2, lambda i, n: hand(Pose.POINT, x=x0, pinch=0.8))
+        self.run(0.6, lambda i, n: hand(Pose.POINT, x=x0, pinch=0.8))   # cursor settles
         self.run(hold_s, lambda i, n: hand(Pose.PINCH, x=x0 + (x1 - x0) * i / max(n - 1, 1), pinch=0.15))
         self.run(0.2, lambda i, n: hand(then, x=x1, pinch=0.8))
         return self
@@ -109,7 +109,7 @@ def test_hold_pinch_grabs_drags_and_drops():
 
 def test_cursor_freezes_at_pinch_start():
     s = Script().activate()
-    s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    s.run(0.8, lambda i, n: hand(Pose.POINT, pinch=0.8))
     before = s.c.cursor
     s.run(0.2, lambda i, n: hand(Pose.PINCH, x=0.5 + 0.02 * i, pinch=0.15))  # fingers wobble while closing
     assert np.allclose(s.c.cursor, before)
@@ -171,7 +171,7 @@ def test_three_finger_pinch_off_counts_as_click():
     """Second live test: a double pinch with the middle finger curled near the thumb was read
     as a three finger pinch and sent a secondary click."""
     s = Script(secondary_click="off").activate()
-    s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    s.run(0.8, lambda i, n: hand(Pose.POINT, pinch=0.8))
     s.run(0.25, lambda i, n: hand(Pose.PINCH, pinch=0.15))
     s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
     s.run(0.25, lambda i, n: hand(Pose.PINCH_TWO, pinch=0.15))
@@ -188,7 +188,7 @@ def test_double_pinch_with_small_opening_still_double_clicks():
 
 
 def quick_pinches(s, k, gap=0.2, hold=0.2):
-    s.run(0.3, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    s.run(0.8, lambda i, n: hand(Pose.POINT, pinch=0.8))
     for j in range(k):
         s.run(hold, lambda i, n: hand(Pose.PINCH, pinch=0.15))
         s.run(gap, lambda i, n: hand(Pose.POINT, pinch=0.5))
@@ -285,7 +285,7 @@ def test_long_still_pinch_is_a_click_not_a_grab():
 
 def test_pinch_and_move_drags_from_the_press_point():
     s = Script(secondary_click="off").activate()
-    s.run(0.3, lambda i, n: hand(Pose.POINT, x=0.5, pinch=0.8))
+    s.run(0.8, lambda i, n: hand(Pose.POINT, x=0.5, pinch=0.8))
     at = s.c.cursor
     s.run(1.0, lambda i, n: hand(Pose.PINCH, x=0.5 + 0.15 * i / (n - 1), pinch=0.15))
     s.run(0.3, lambda i, n: hand(Pose.POINT, x=0.65, pinch=0.8))
@@ -316,3 +316,33 @@ def test_fingertip_maps_to_screen_and_resets_after_lowering():
     s.activate()
     s.run(1.0, lambda i, n: pointing((bx0 + bx1) / 2, (by0 + by1) / 2))
     assert abs(s.c.cursor[0] - s.c.screen[0] / 2) < 5 and abs(s.c.cursor[1] - s.c.screen[1] / 2) < 5
+
+
+def test_partial_opening_between_pinches_still_separates_them():
+    """Fifth live test: between pinches the fingers opened only to 0.42 to 0.5, inside the
+    fixed hysteresis band, so a triple pinch merged into one pinch (and then a drag)."""
+    s = Script().activate()
+    s.run(0.4, lambda i, n: hand(Pose.POINT, pinch=0.9))
+    for _ in range(3):
+        s.run(0.3, lambda i, n: hand(Pose.PINCH, pinch=0.22))
+        # raw pose still says PINCH (ratio inside the band); the opening is what counts
+        s.run(0.25, lambda i, n: hand(Pose.PINCH, raw=Pose.PINCH, pinch=0.42))
+    s.run(1.2, lambda i, n: hand(Pose.POINT, pinch=0.9))
+    assert [(a.kind, a.count) for a in s.actions if a.kind not in ("move", "drag")] == \
+        [("click", 1), ("right_click", 1)]
+
+
+def test_click_lands_where_the_finger_pointed_before_closing():
+    s = Script(secondary_click="off").activate()
+    def pointing(x, ratio):
+        h = hand(Pose.POINT, x=x, y=0.6, pinch=ratio)
+        h.index_tip = np.array([x, 0.4])
+        return h
+    s.run(0.8, lambda i, n: pointing(0.5, 0.9))
+    aim = s.c.cursor
+    # while closing, the fingertip slides toward the thumb (here: down and left)
+    s.run(0.2, lambda i, n: pointing(0.5 - 0.02 * i, 0.9 - 0.3 * i / n))
+    s.run(0.3, lambda i, n: hand(Pose.PINCH, x=0.46, y=0.6, pinch=0.2))
+    s.run(0.3, lambda i, n: pointing(0.46, 0.9))
+    click = next(a for a in s.actions if a.kind == "click")
+    assert np.hypot(click.x - aim[0], click.y - aim[1]) < 15

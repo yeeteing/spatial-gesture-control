@@ -333,3 +333,19 @@ be where the finger is in the camera view.
 * Replay of phase2d: 11 clicks, 1 double click, 1 secondary click, no grabs (before: 6 of
   the pinches became grabs). Relaxed calibration step: still nothing.
 Tests: 64 pass.
+
+## 2026-12-12 Fifth live Phase 2 test (screenshot and feedback)
+User: double click works sometimes, triple pinch not, a drag starts with the fingers apart
+but close, the cursor does not stay on the folder while clicking. Screenshot: pose PINCH
+with pinch idx 0.42 (fingers visibly apart) because the calibrated release point is 0.44.
+* Pinch release is now relative: the fingers open release_rise (0.15) from their closest
+  point in that pinch. Within a multi pinch, closing again by press_drop (0.12) is the next
+  press. Follows the user's partial openings (0.42 to 0.5) between pinches.
+* Clicks land where the cursor was click_lookback_s (0.3 s) before the press; the fingertip
+  offset is learned only with the fingers apart (ratio >= 0.7).
+* Drag starts after 0.06 frame widths of palm travel, and only while the fingers are still
+  firmly together (the hand often moves while opening).
+* double_click_max_move_px 15 -> 40 (hand jitter in dim light).
+* Replays: phase2d 9 clicks, 3 double clicks, 1 secondary click, no drags; phase2b no
+  accidental drags (before: four 0.07 s drags). Relaxed calibration step: nothing.
+Tests: 66 pass.
