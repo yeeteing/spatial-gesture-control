@@ -3,6 +3,11 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 config/local.toml
-recordings/
+# Recordings (hand landmark numbers, never images) are tracked on purpose, compressed:
+# only recordings/*.jsonl.gz and the README. Plain .jsonl files and snapshot images stay
+# local; scripts/push_recording.sh compresses and commits a new recording.
+recordings/*
+!recordings/*.jsonl.gz
+!recordings/README.md
 reports/
 config/calibration.toml

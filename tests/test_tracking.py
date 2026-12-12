@@ -127,3 +127,16 @@ def test_analyze_recording(tmp_path):
     rec.close()
     text = analyze(path, AppConfig())
     assert "point=" in text and "open_palm=" in text and "timeline" in text
+
+
+def test_compressed_recording_roundtrip(tmp_path):
+    """Recordings are kept gzip compressed in the repo (decision 2026-12-12)."""
+    import gzip
+    path = tmp_path / "rec.jsonl.gz"
+    rec = LandmarkRecorder(path)
+    hand = make_hand(POINT)
+    rec.write(0.5, [hand], (1280, 720))
+    rec.close()
+    assert gzip.open(path).read().startswith(b'{"t":0.5')
+    frames = list(read_recording(path))
+    assert len(frames) == 1 and np.allclose(frames[0][2][0].landmarks, hand.landmarks, atol=1e-4)
