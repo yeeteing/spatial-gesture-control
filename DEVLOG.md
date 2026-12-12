@@ -315,3 +315,21 @@ User: double and triple pinches not detected; cursor does not reach the screen e
 * Most pinches in this test were held 1 to 5 s and became grabs.
 * Raw jitter 35 px in the summary; the pinch ratio itself stayed steady during holds.
 Tests: 60 pass.
+
+## 2026-12-12 Fourth live Phase 2 test (recordings/phase2d.jsonl)
+User: double and triple pinch should be seamless, also when the finger is not fully
+visible; a double click was taken as a grab; the cursor does not reach the screen edge
+when the finger leaves the view; after lowering and raising the hand the cursor should
+be where the finger is in the camera view.
+* Rhythm in the recording: pinches 0.2 to 1.7 s long, about 1 to 1.5 s from one release
+  to the next press. double_click_s 0.7 -> 1.0.
+* grab_mode = "move" (new default): a pinch held still is a click however long it lasts;
+  moving the palm 0.035 frame widths while pinched starts a drag from the press point.
+  The cursor holds still during a pinch until a drag starts. "hold" keeps the old rule.
+* cursor_box = "fixed", box 0.06..0.94 x 0.06..0.7, cursor_point = "fingertip": the
+  fingertip, followed as palm + the fingertip offset learned while pointing (steady when
+  the finger bends into a pinch or is briefly hidden). The fingertip's place in the view
+  is the cursor's place on screen, so lowering and raising the hand needs no reset.
+* Replay of phase2d: 11 clicks, 1 double click, 1 secondary click, no grabs (before: 6 of
+  the pinches became grabs). Relaxed calibration step: still nothing.
+Tests: 64 pass.

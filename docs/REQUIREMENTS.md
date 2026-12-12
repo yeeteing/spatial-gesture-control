@@ -42,6 +42,10 @@ What the GIFs show (checked frame by frame):
 * Cursor: the cursor should match the hand's position and stay controllable inside the
   camera view. Now absolute: an area around the hand at activation maps to the whole screen
   (trackpad style remains available as cursor_mode = "relative").
+* After the fourth live test: the cursor maps the fingertip's place in (most of) the camera
+  view to the screen, so re-raising the hand puts the cursor where the finger is. Grab is
+  now "pinch and move" (like a mouse) instead of "hold 1 s", because the user's click
+  pinches last about 1 s. Double and triple pinch accept up to 1 s between pinches.
 
 ## Open questions (need your decision)
 

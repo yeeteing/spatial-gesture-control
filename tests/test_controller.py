@@ -134,7 +134,7 @@ def test_three_finger_pinch_is_right_click_only():
 
 
 def test_lowering_hands_deactivates_and_releases_grab():
-    s = Script().activate()
+    s = Script(grab_mode="hold").activate()
     s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
     s.run(1.2, lambda i, n: hand(Pose.PINCH, pinch=0.15))       # grabbed
     assert "down" in s.kinds()
@@ -159,7 +159,7 @@ def test_emergency_stop_ignores_hands_until_resumed():
 
 
 def test_grab_progress_shows_while_holding_a_pinch():
-    s = Script().activate()
+    s = Script(grab_mode="hold").activate()
     s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
     s.run(0.5, lambda i, n: hand(Pose.PINCH, pinch=0.15))
     assert 0.4 < s.c.progress(s.t) < 0.6 and "release now" in s.c.phase_hint(s.t)
@@ -248,7 +248,7 @@ def test_absolute_cursor_is_steady_when_hand_jitters():
 
 
 def test_box_placed_at_activation_without_cursor_jump():
-    s = Script()
+    s = Script(cursor_box="activation", cursor_point="palm")
     s.run(1.0, lambda i, n: hand(Pose.OPEN_PALM, x=0.65, y=0.6))
     assert s.c.state == State.ACTIVE
     x0, y0, x1, y1 = s.c.box
@@ -270,8 +270,49 @@ def test_pinch_from_a_fist_counts():
 
 
 def test_box_stays_reachable_inside_the_frame():
-    s = Script()
+    s = Script(cursor_box="activation")
     s.run(1.0, lambda i, n: hand(Pose.OPEN_PALM, x=0.85, y=0.75))
     x0, y0, x1, y1 = s.c.box
     mx, my = s.c.cfg.control.box_margin
     assert x1 <= 1 - mx + 1e-9 and y1 <= 1 - my + 1e-9
+
+
+def test_long_still_pinch_is_a_click_not_a_grab():
+    """Fourth live test: click pinches held about 1 s became grabs under the hold rule."""
+    s = Script(secondary_click="off").activate().pinch(2.0)
+    assert s.kinds() == ["click"]
+
+
+def test_pinch_and_move_drags_from_the_press_point():
+    s = Script(secondary_click="off").activate()
+    s.run(0.3, lambda i, n: hand(Pose.POINT, x=0.5, pinch=0.8))
+    at = s.c.cursor
+    s.run(1.0, lambda i, n: hand(Pose.PINCH, x=0.5 + 0.15 * i / (n - 1), pinch=0.15))
+    s.run(0.3, lambda i, n: hand(Pose.POINT, x=0.65, pinch=0.8))
+    down = next(a for a in s.actions if a.kind == "down")
+    assert np.allclose((down.x, down.y), at)
+    assert [k for k in s.kinds()] == ["down", "up"]
+    assert any(a.kind == "drag" for a in s.actions)
+
+
+def test_slow_double_and_triple_pinch_rhythm():
+    """Fourth live test rhythm: pinches about 0.4 s long, 0.8 s apart."""
+    s = Script().activate()
+    assert quick_pinches(s, 2, gap=0.8, hold=0.4) == [("click", 1), ("click", 2)]
+    s = Script().activate()
+    assert quick_pinches(s, 3, gap=0.8, hold=0.4) == [("click", 1), ("right_click", 1)]
+
+
+def test_fingertip_maps_to_screen_and_resets_after_lowering():
+    s = Script().activate()
+    def pointing(x, y):
+        h = hand(Pose.POINT, x=x, y=y + 0.2)        # palm 0.2 below the fingertip
+        h.index_tip = np.array([x, y])
+        return h
+    bx0, by0, bx1, by1 = s.c.cfg.control.box
+    s.run(1.0, lambda i, n: pointing(bx1 + 0.02, by0 - 0.02))   # fingertip past the top right
+    assert s.c.cursor[0] > s.c.screen[0] - 3 and s.c.cursor[1] < 3
+    s.run(2.0, lambda i, n: None)                              # hand lowered: deactivates
+    s.activate()
+    s.run(1.0, lambda i, n: pointing((bx0 + bx1) / 2, (by0 + by1) / 2))
+    assert abs(s.c.cursor[0] - s.c.screen[0] / 2) < 5 and abs(s.c.cursor[1] - s.c.screen[1] / 2) < 5

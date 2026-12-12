@@ -57,6 +57,8 @@ class _Pinch:
     valid: bool                  # closed quickly; otherwise ignored completely
     grabbed: bool = False
     double: bool = False         # chained to the previous pinch (double or triple pinch)
+    palm0: Optional[np.ndarray] = None   # palm at the press, to detect a drag
+    at: Optional[Tuple[float, float]] = None   # cursor at the press: clicks and drags start here
 
 
 @dataclass
@@ -74,6 +76,8 @@ class Controller:
     pinch: Optional[_Pinch] = None
     last_pose: Pose = Pose.NONE
     box: Optional[Tuple[float, float, float, float]] = None     # absolute mode area, set at activation
+    tip_offset: Optional[np.ndarray] = None
+    drag_distance: float = 0.0
     fast_pinch: bool = False
     flip_run: int = 0
     chain: int = 0                                              # pinches in the current multi pinch
@@ -119,11 +123,15 @@ class Controller:
         p = self.pinch
         if p is None or not p.valid or p.grabbed or self.last_pose != Pose.PINCH:
             return 0.0
+        if self.cfg.control.grab_mode == "move":
+            return min(1.0, self.drag_distance / self.cfg.control.drag_start_distance)
         return min(1.0, (t - p.start) / self.cfg.control.hold_to_grab_s)
 
     def phase_hint(self, t: float) -> str:
         if self.pinch is not None and self.pinch.grabbed:
             return "grabbing: move to drag, release to drop"
+        if self.cfg.control.grab_mode == "move" and self.pinch is not None and self.pinch.valid:
+            return "release to click, move while pinching to drag"
         if self.grab_progress(t) > 0:
             return "release now to click, keep holding to grab"
         return ""
@@ -236,7 +244,9 @@ class Controller:
             chained = self._chained(t)
             # The fingers open only a little between the pinches of a double or triple pinch
             # (about 0.6 in the second live test), so a chained pinch needs no quick close.
-            self.pinch = _Pinch(t, chained or self._closed_quickly(t), double=chained)
+            self.pinch = _Pinch(t, chained or self._closed_quickly(t), double=chained,
+                                palm0=np.asarray(h.palm, dtype=float), at=self.cursor)
+            self.drag_distance = 0.0
             self.freeze_until = t + c.click_freeze_s
             if self.pinch.valid and pose == Pose.PINCH_TWO:
                 acts.append(Action("right_click", *self.cursor))
@@ -247,14 +257,26 @@ class Controller:
         elif pose not in (Pose.PINCH, Pose.PINCH_TWO) and self.pinch is not None:
             acts += self._end_pinch(t)
 
-        if self.pinch and self.pinch.valid and not self.pinch.grabbed and pose == Pose.PINCH \
-                and t - self.pinch.start >= c.hold_to_grab_s:
-            acts += self._flush_pending(t, force=True)
-            self.chain = 0
-            self.pinch.grabbed = True
-            acts.append(Action("down", *self.cursor, note="grab"))
+        p = self.pinch
+        if p and p.valid and not p.grabbed and pose == Pose.PINCH:
+            self.drag_distance = float(np.hypot(*(np.asarray(h.palm) - p.palm0)))
+            if c.grab_mode == "move":
+                # Like a mouse: a pinch held still is a click however long it lasts; moving
+                # the hand while pinching drags. (Second to fourth live tests: the user held
+                # most click pinches about 1 s, which the 1 s hold rule turned into grabs.)
+                start_grab = t >= self.freeze_until and self.drag_distance >= c.drag_start_distance
+            else:
+                start_grab = t - p.start >= c.hold_to_grab_s
+            if start_grab:
+                acts += self._flush_pending(t, force=True)
+                self.chain = 0
+                p.grabbed = True
+                acts.append(Action("down", *p.at, note="grab"))
 
-        moving = pose == Pose.POINT or (self.pinch is not None and self.pinch.valid and t >= self.freeze_until)
+        if c.grab_mode == "move":
+            moving = pose == Pose.POINT or (p is not None and p.grabbed)
+        else:
+            moving = pose == Pose.POINT or (p is not None and p.valid and t >= self.freeze_until)
         if not moving:
             self.last_palm = None
             return acts
@@ -276,8 +298,9 @@ class Controller:
         the frame to reach a screen edge, and the cursor sits where the hand is."""
         c = self.cfg.control
         bx0, by0, bx1, by1 = self.box if self.box is not None else c.box
-        u = (float(h.palm[0]) - bx0) / max(bx1 - bx0, 1e-6)
-        v = (float(h.palm[1]) - by0) / max(by1 - by0, 1e-6)
+        px, py = self._pointer(h)
+        u = (px - bx0) / max(bx1 - bx0, 1e-6)
+        v = (py - by0) / max(by1 - by0, 1e-6)
         if self.last_palm is None:          # (re)entering: no lag from old positions
             self.cursor_filter.reset()
         f = self.cursor_filter(np.clip([u, v], 0.0, 1.0), t)
@@ -286,6 +309,25 @@ class Controller:
         if np.hypot(fx - self.cursor[0], fy - self.cursor[1]) < c.absolute_deadzone_px:
             return None
         return fx, fy
+
+    def _pointer(self, h) -> Tuple[float, float]:
+        """The point that drives the absolute cursor.
+
+        "fingertip": the index fingertip, followed through the palm plus the fingertip
+        offset learned while pointing, so the cursor does not jump when the finger bends
+        into a pinch or is briefly hidden. "palm": the palm center.
+        """
+        palm = np.asarray(h.palm, dtype=float)
+        if self.cfg.control.cursor_point != "fingertip":
+            return float(palm[0]), float(palm[1])
+        tip = getattr(h, "index_tip", None)
+        if h.pose == Pose.POINT and tip is not None:
+            off = np.asarray(tip, dtype=float) - palm
+            self.tip_offset = off if self.tip_offset is None else 0.7 * self.tip_offset + 0.3 * off
+        if self.tip_offset is None:
+            return float(palm[0]), float(palm[1])
+        p = palm + self.tip_offset
+        return float(p[0]), float(p[1])
 
     def _place_box(self, palm) -> Optional[Tuple[float, float, float, float]]:
         """Put the absolute mode area around the hand at activation, positioned so the

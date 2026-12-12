@@ -59,13 +59,18 @@ window_name = "Spatial Gesture Control"
 mode = "dry_run"
 cursor_mode = "absolute"       # absolute: the cursor sits where your hand is (inside the box below)
                                # relative: trackpad style, moves by how much the hand moves
-cursor_box = "activation"      # absolute: the area mapped to the screen is placed around your hand
-                               # when you activate (no cursor jump); "fixed" uses `box` instead
+cursor_point = "fingertip"     # absolute: the index fingertip drives the cursor (or "palm")
+cursor_box = "fixed"           # absolute: "fixed" maps `box` (most of the camera view) to the screen,
+                               # so the finger's place in the view is the cursor's place on screen,
+                               # also after lowering and raising the hand; "activation" places a
+                               # smaller area around the hand when activating
 box_size = [0.4, 0.35]         # that area as a share of the camera view (width, height): screen
                                # edges are reached with a small arm movement, inside the frame
 box_margin = [0.08, 0.12]      # keep that area this far from the frame edges: near the edge the
                                # hand leaves the view before the palm center gets there
-box = [0.2, 0.15, 0.8, 0.7]    # fixed area (left, top, right, bottom; 0 to 1) when cursor_box = "fixed"
+box = [0.06, 0.06, 0.94, 0.7]  # fixed area (left, top, right, bottom; 0 to 1): the screen edges are
+                               # reached just before the fingertip leaves the view; bottom 0.7
+                               # because the palm leaves the view while the fingertip is at 0.7
 cursor_min_cutoff = 0.7        # absolute: extra smoothing; lower = steadier but laggier
 cursor_beta = 8.0              # absolute: higher = less lag when moving fast
 absolute_deadzone_px = 1.5     # absolute: ignore cursor changes smaller than this
@@ -81,8 +86,12 @@ deadzone = 0.002               # ignore palm motion smaller than this (jitter)
 click_freeze_s = 0.25          # cursor holds still at the start of a pinch so the click does not drift
 quick_close_s = 0.6            # a pinch counts only if the fingers were apart within this time
 pinch_open_ratio = 0.6         # ... clearly apart: thumb to index distance over palm size, 2+ frames
-hold_to_grab_s = 1.0           # pinch held this long: mouse down (grab); release to drop
-double_click_s = 0.7           # next pinch starts within this time after the last release: double/triple
+grab_mode = "move"             # move: pinch, then move the hand to drag (a pinch held still is a
+                               # click, however long); hold: pinch held hold_to_grab_s grabs
+drag_start_distance = 0.035    # move: hand travel while pinched that starts a drag (frame widths)
+hold_to_grab_s = 1.0           # hold mode only
+double_click_s = 1.0           # next pinch starts within this time after the last release: double/triple
+                               # (fourth live test: about 1 to 1.5 s between the user's pinches)
 double_click_max_move_px = 15.0
 # Secondary click gesture (user decision 2026-12-12): "triple_pinch" = three quick pinches.
 # The double click is held back up to double_click_s to see whether a third pinch follows.

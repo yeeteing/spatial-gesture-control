@@ -82,11 +82,12 @@ class DebugConfig:
 class ControlConfig:
     mode: str = "dry_run"               # off | dry_run | live (live moves the real mouse)
     cursor_mode: str = "absolute"       # absolute (hand position = cursor position) | relative
-    cursor_box: str = "activation"      # absolute: "activation" = area placed around the hand when
+    cursor_point: str = "fingertip"     # absolute: fingertip | palm
+    cursor_box: str = "fixed"      # absolute: "activation" = area placed around the hand when
                                         # activating; "fixed" = use `box`
     box_size: tuple = (0.4, 0.35)       # absolute, activation: area size (frame widths, heights)
     box_margin: tuple = (0.08, 0.12)    # keep the area this far inside the frame (x, y)
-    box: tuple = (0.2, 0.15, 0.8, 0.7)  # absolute, fixed: camera area (x0, y0, x1, y1) mapped to the screen
+    box: tuple = (0.06, 0.06, 0.94, 0.7)  # absolute, fixed: camera area (x0, y0, x1, y1) mapped to the screen
     cursor_min_cutoff: float = 0.7      # absolute: extra smoothing (lower = steadier, more lag)
     cursor_beta: float = 8.0
     absolute_deadzone_px: float = 1.5
@@ -102,8 +103,10 @@ class ControlConfig:
     click_freeze_s: float = 0.25
     quick_close_s: float = 0.6
     pinch_open_ratio: float = 0.6       # "fingers apart" for the quick close check
+    grab_mode: str = "move"             # move: pinch and move to drag | hold: hold hold_to_grab_s
+    drag_start_distance: float = 0.035  # move: palm travel while pinched that starts a drag
     hold_to_grab_s: float = 1.0
-    double_click_s: float = 0.7
+    double_click_s: float = 1.0
     double_click_max_move_px: float = 15.0
     emergency_hotkey: str = "ctrl+alt+cmd"
     secondary_click: str = "triple_pinch"   # triple_pinch | three_finger | off
