@@ -346,3 +346,52 @@ def test_click_lands_where_the_finger_pointed_before_closing():
     s.run(0.3, lambda i, n: pointing(0.46, 0.9))
     click = next(a for a in s.actions if a.kind == "click")
     assert np.hypot(click.x - aim[0], click.y - aim[1]) < 15
+
+
+# ---- on screen glow (decision 2026-12-12: instant, graded) ------------------------------
+def test_glow_grows_as_fingers_close_and_is_full_only_when_pinched():
+    s = Script().activate()
+    s.run(0.4, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    assert s.c.glow(s.t).state == "approach" and s.c.glow(s.t).level == 0.0
+    levels = []
+    for r in (0.55, 0.45, 0.38):                       # closing, raw pose still POINT
+        s.run(DT, lambda i, n: hand(Pose.POINT, pinch=r))
+        levels.append(s.c.glow(s.t).level)
+    assert 0 < levels[0] < levels[1] < levels[2] < 1.0  # reacts on the very first frame, graded
+    s.run(3 * DT, lambda i, n: hand(Pose.PINCH, pinch=0.15))
+    g = s.c.glow(s.t)
+    assert g.state == "pinch" and g.level == 1.0 and g.result == ""   # result not yet decided
+    s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    assert s.c.glow(s.t).result == "click"
+
+
+def test_glow_is_only_a_faint_hint_for_a_resting_hand():
+    s = Script().activate()
+    s.run(1.0, lambda i, n: hand(Pose.NONE, pinch=0.8))
+    s.run(1.0, lambda i, n: hand(Pose.NONE, pinch=0.36 - 0.002 * i))   # relaxed, fingers loosely close
+    g = s.c.glow(s.t)
+    assert g.state == "hint" and g.level <= 0.2
+    from gesture_control.glow import style
+    st = style(g)
+    assert st.alpha <= 0.15 and not st.filled
+    assert s.kinds() == []                                               # and nothing clicked
+
+
+def test_glow_counts_pinches_and_shows_double_click_after_decision():
+    s = Script().activate()
+    s.pinch(0.2)
+    assert s.c.glow(s.t).count == 1 and s.c.glow(s.t).result == "click"
+    s.run(0.1, lambda i, n: hand(Pose.PINCH, pinch=0.15))
+    assert s.c.glow(s.t).count == 2 and s.c.glow(s.t).state == "pinch"
+    s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    assert s.c.glow(s.t).result == "click"              # double click still waiting for a third
+    s.run(1.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    assert s.c.glow(s.t).result == "double click"
+
+
+def test_glow_hidden_when_inactive_or_no_hand():
+    s = Script()
+    assert s.c.glow(0.0).state == "hidden"
+    s.activate()
+    s.run(0.5, lambda i, n: None)
+    assert s.c.glow(s.t).state == "hidden"

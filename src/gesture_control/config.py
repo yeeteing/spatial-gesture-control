@@ -114,6 +114,7 @@ class ControlConfig:
     double_click_max_move_px: float = 40.0
     emergency_hotkey: str = "ctrl+alt+cmd"
     secondary_click: str = "triple_pinch"   # triple_pinch | three_finger | off
+    glow: bool = True                       # macOS on screen glow at the cursor (replaces the window)
 
 
 @dataclass

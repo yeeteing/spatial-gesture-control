@@ -62,6 +62,18 @@ class _Pinch:
 
 
 @dataclass
+class Glow:
+    """What the on screen glow shows this frame (decision 2026-12-12: instant, graded)."""
+    state: str = "hidden"        # hidden, hint (resting hand), approach, pinch, grab
+    level: float = 0.0           # 0 fingers apart .. 1 fingers touching (1 only while pinched)
+    x: float = 0.0
+    y: float = 0.0
+    count: int = 0               # pinches so far in a double or triple pinch
+    result: str = ""             # click, double click, right click, grab, drop (once decided)
+    result_age: float = 0.0      # seconds since the result was decided
+
+
+@dataclass
 class Controller:
     cfg: AppConfig
     screen: Tuple[float, float] = (1470.0, 956.0)
@@ -89,6 +101,8 @@ class Controller:
     ratios: Deque[Tuple[float, float]] = field(default_factory=lambda: deque(maxlen=90))
     poses: Deque[Tuple[float, Pose]] = field(default_factory=lambda: deque(maxlen=90))
     log: Deque[str] = field(default_factory=lambda: deque(maxlen=6))
+    hand_seen: Optional[Tuple[float, float]] = None             # t and thumb to index ratio, last frame
+    result: Optional[Tuple[float, str]] = None                  # t and name of the last decided result
     cursor_filter: OneEuroFilter = None  # type: ignore[assignment]
 
     def __post_init__(self):
@@ -139,6 +153,38 @@ class Controller:
             return "release now to click, keep holding to grab"
         return ""
 
+    def glow(self, t: float) -> Glow:
+        """The graded pinch glow, decided from the current frame only, with no waiting.
+
+        The glow follows how close thumb and index are right now; it is full only while the
+        pinch is on (the only moment that counts). Whether that becomes a click, a double
+        click or a secondary click is shown separately (result) once decided. A resting hand
+        that is not pointing shows at most a faint hint, as it can never click.
+        """
+        c, pc = self.cfg.control, self.cfg.pose
+        g = Glow(x=self.cursor[0], y=self.cursor[1])
+        if self.result is not None and t - self.result[0] <= 1.0:
+            g.result, g.result_age = self.result[1], t - self.result[0]
+        if self.state not in (State.ACTIVE, State.DEACTIVATING) or self.hand_seen is None \
+                or t - self.hand_seen[0] > 0.25:
+            return g
+        r = self.hand_seen[1]
+        open_r, on_r = c.pinch_open_ratio, pc.pinch_on_ratio
+        level = float(np.clip((open_r - r) / max(open_r - on_r, 1e-6), 0.0, 1.0))
+        p = self.pinch
+        in_chain = self.chain > 0 and self.chain_at is not None and t - self.chain_at[0] <= c.double_click_s
+        g.count = self.chain if in_chain or self.pending is not None else 0
+        if p is not None and p.valid:
+            g.state, g.level = ("grab" if p.grabbed else "pinch"), 1.0
+            g.count = (self.chain + 1) if p.double else 1
+            return g
+        pointing = any(pp == Pose.POINT for (tt, pp) in self.poses if t - tt <= c.quick_close_s)
+        if pointing or in_chain:
+            g.state, g.level = "approach", 0.9 * level     # full only once really pinched
+        elif level > 0:
+            g.state, g.level = "hint", 0.2 * level
+        return g
+
     def update(self, hands: Sequence, t: float) -> List[Action]:
         if self.state == State.STOPPED:
             return []
@@ -149,10 +195,15 @@ class Controller:
             return self._logged(acts)
         hand = self._control_hand(hands)
         if hand is not None:
+            self.hand_seen = (t, float(hand.features.pinch_index))
             acts += self._update_hand(hand, t)
         else:
             self.last_palm = None
         acts += self._flush_pending(t)
+        names = {"click": "click", "right_click": "right click", "down": "grab", "up": "drop"}
+        for a in acts:
+            if a.kind in names:
+                self.result = (t, "double click" if a.kind == "click" and a.count == 2 else names[a.kind])
         return self._logged(acts)
 
     # ---- activation ---------------------------------------------------------------------

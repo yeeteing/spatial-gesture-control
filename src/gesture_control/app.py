@@ -81,8 +81,10 @@ def show(window: str, img: np.ndarray, width: int) -> None:
 def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window: bool = True,
         recorder: Optional[LandmarkRecorder] = None, save_last: Optional[Path] = None,
         on_frame: Optional[Callable[[List[TrackedHand], float], None]] = None,
-        blank_size: Tuple[int, int] = (1280, 720), output=None) -> Summary:
-    """Main loop. With `output` (a mouse.DryRunOutput or QuartzOutput) Phase 2 control runs."""
+        blank_size: Tuple[int, int] = (1280, 720), output=None, overlay=None) -> Summary:
+    """Main loop. With `output` (a mouse.DryRunOutput or QuartzOutput) Phase 2 control runs.
+    With `overlay` (glow.GlowOverlay) the on screen glow and status pill are drawn; without
+    the debug window, state changes are also printed to the terminal."""
     tracker = HandTracker(cfg)
     stats = Stats(source=source_name, recording=recorder is not None, show_help=True)
     controller = None
@@ -137,6 +139,13 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
                     flash_text, flash_until = "", 0.0
                 stats.control_flash = flash_text
                 stats.control_log = list(controller.log)
+                if overlay is not None:
+                    overlay.update(controller.glow(t), controller.state.value, controller.progress(t)
+                                   if controller.state.value == "inactive" else 0.0, output.live)
+                if not show_window:
+                    for a in acts:
+                        if a.kind in ("activate", "deactivate", "stop", "resume"):
+                            print(f"{time.strftime('%H:%M:%S')}  {a}")
             if on_frame:
                 on_frame(hands, t)
 
@@ -145,7 +154,8 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
                 stats.fps = (len(frame_times) - 1) / max(frame_times[-1] - frame_times[0], 1e-6)
             stats.infer_ms = infer_ms
             r0 = time.perf_counter()
-            last_vis = render(frame, hands, stats, cfg)
+            if show_window or save_last is not None:
+                last_vis = render(frame, hands, stats, cfg)
 
             if show_window:
                 show(window, last_vis, cfg.debug.display_width)
@@ -186,6 +196,8 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
         if controller is not None:
             output.perform(controller._release_all())   # never leave the mouse button down
             output.close()
+        if overlay is not None:
+            overlay.close()
         if save_last is not None and last_vis is not None:
             Path(save_last).parent.mkdir(parents=True, exist_ok=True)
             cv2.imwrite(str(save_last), last_vis)

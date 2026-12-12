@@ -24,11 +24,23 @@ MODIFIERS = {"ctrl": "kCGEventFlagMaskControl", "alt": "kCGEventFlagMaskAlternat
              "shift": "kCGEventFlagMaskShift"}
 
 
+def _main_screen() -> Optional[Tuple[float, float]]:
+    """Main display size in points on macOS (so a dry run glow lands where it would click)."""
+    if sys.platform != "darwin":
+        return None
+    try:
+        import Quartz  # type: ignore[import-not-found]
+        b = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID())
+        return float(b.size.width), float(b.size.height)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 class DryRunOutput:
     live = False
 
-    def __init__(self, screen: Tuple[float, float] = (1470.0, 956.0)):
-        self._screen = screen
+    def __init__(self, screen: Optional[Tuple[float, float]] = None):
+        self._screen = screen or _main_screen() or (1470.0, 956.0)
         self.count = 0
 
     def screen_size(self) -> Tuple[float, float]:

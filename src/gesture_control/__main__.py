@@ -40,6 +40,9 @@ def _parse(argv=None) -> argparse.Namespace:
                    help="Phase 2: control the real mouse (needs Accessibility permission for Terminal)")
     p.add_argument("--dry-run", action="store_true",
                    help="Phase 2: show what would be clicked on the HUD, without touching the mouse")
+    p.add_argument("--debug", action="store_true",
+                   help="also show the debug window (camera view, poses, action log); by default "
+                        "control runs with the on screen glow only")
     p.add_argument("--observe", action="store_true", help="Phase 1 only: no control logic at all")
     p.add_argument("--calibrate", action="store_true",
                    help="guided calibration: follow the on screen prompts (about 45 s); writes config/calibration.toml")
@@ -210,14 +213,22 @@ def main(argv=None) -> int:
         if mode == "dry_run":
             from .mouse import DryRunOutput
             output = DryRunOutput()
+        overlay = None
+        if output is not None and not args.replay and not args.headless and cfg.control.glow:
+            from .glow import create_overlay
+            overlay = create_overlay(output.screen_size())
+            if overlay is not None and not args.debug:
+                show = False      # the glow is the feedback; the debug window only with --debug
         if mode == "live":
             print("LIVE: gestures control the mouse. Emergency stop: hold "
-                  f"{cfg.control.emergency_hotkey.replace('+', ' + ')} (or press x in the window).")
+                  f"{cfg.control.emergency_hotkey.replace('+', ' + ')}" + (" (or press x in the window)." if show else "."))
         elif mode == "dry_run":
-            print("DRY RUN: gestures are shown on the HUD only; nothing is clicked. Use --live to control the mouse.")
-        print("Hold an open palm still to activate. Press q or Esc in the window (or Ctrl+C here) to quit.")
+            print("DRY RUN: nothing is clicked; the glow shows what would happen. Use --live to control the mouse.")
+        print("Hold an open palm still to activate. "
+              + ("Press q or Esc in the window (or Ctrl+C here) to quit." if show else
+                 "Quit with Ctrl+C here. Add --debug for the debug window."))
         summary = app.run(cfg, steps, name, show_window=show, recorder=recorder, save_last=args.save_last,
-                          output=output)
+                          output=output, overlay=overlay)
     except RuntimeError as e:
         print(str(e), file=sys.stderr)
         return 1
