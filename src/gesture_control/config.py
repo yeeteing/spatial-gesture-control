@@ -96,6 +96,7 @@ class ControlConfig:
     double_click_s: float = 0.6
     double_click_max_move_px: float = 15.0
     emergency_hotkey: str = "ctrl+alt+cmd"
+    secondary_click: str = "off"        # off | three_finger (off: any pinch is a normal click)
 
 
 @dataclass

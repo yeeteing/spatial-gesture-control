@@ -122,7 +122,9 @@ def test_slow_drift_into_pinch_never_clicks():
 
 
 def test_three_finger_pinch_is_right_click_only():
-    s = Script().activate()
+    s = Script()
+    s.c.cfg.control.secondary_click = "three_finger"
+    s.activate()
     s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
     s.run(0.08, lambda i, n: hand(Pose.PINCH, pinch=0.2))        # index touches first
     s.run(0.5, lambda i, n: hand(Pose.PINCH_TWO, pinch=0.2))     # middle joins
@@ -162,3 +164,15 @@ def test_grab_progress_shows_while_holding_a_pinch():
     assert 0.4 < s.c.progress(s.t) < 0.6 and "release now" in s.c.phase_hint(s.t)
     s.run(0.6, lambda i, n: hand(Pose.PINCH, pinch=0.15))
     assert s.c.grab_progress(s.t) == 0.0 and "grabbing" in s.c.phase_hint(s.t)
+
+
+def test_three_finger_pinch_off_by_default_counts_as_click():
+    """Second live test: a double pinch with the middle finger curled near the thumb was read
+    as a three finger pinch and sent a secondary click."""
+    s = Script().activate()
+    s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    s.run(0.25, lambda i, n: hand(Pose.PINCH, pinch=0.15))
+    s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    s.run(0.25, lambda i, n: hand(Pose.PINCH_TWO, pinch=0.15))
+    s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    assert [(a.kind, a.count) for a in s.actions if a.kind != "move"] == [("click", 1), ("click", 2)]

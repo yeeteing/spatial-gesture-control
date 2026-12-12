@@ -190,6 +190,8 @@ class Controller:
         acts: List[Action] = []
         self.ratios.append((t, float(h.features.pinch_index)))
         pose, prev = h.pose, self.last_pose
+        if pose == Pose.PINCH_TWO and c.secondary_click != "three_finger":
+            pose = Pose.PINCH
         self.last_pose = pose
 
         # Pinch transitions.

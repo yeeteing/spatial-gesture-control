@@ -261,3 +261,14 @@ Replayed with the re-analyzed calibration (three finger pinch thresholds now cap
   thresholds. The user wants a different secondary click gesture; open question in Notion.
 * Hands were lost and re found several times (track ids 2 to 8), briefly showing
   DEACTIVATING. Harmless now, but it would drop a grab; watch in further tests.
+
+## 2026-12-12 Second live Phase 2 test (about 2 minutes, 15 fps, dim light)
+User feedback: quick pinches gave no visible feedback (the thin progress bar was missed);
+a double pinch produced a secondary click; the cursor did not shake.
+* [control] secondary_click = "off" by default: PINCH_TWO is treated as PINCH, so a curled
+  middle finger near the thumb can no longer turn a click into a secondary click. The old
+  three finger mapping stays available as "three_finger" until a new gesture is chosen.
+* Feedback at the hand: a ring around the index tip fills while a pinch is held (full =
+  grab), and CLICK / DOUBLE CLICK / GRAB / DROP flashes at the hand for 0.6 s.
+* Camera wait 33 ms per frame (15 fps) and raw jitter 14 px: consistent with dim light.
+Tests: 51 pass.

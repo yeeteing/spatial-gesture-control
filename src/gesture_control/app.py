@@ -87,6 +87,7 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
     stats = Stats(source=source_name, recording=recorder is not None, show_help=True)
     controller = None
     hotkey_was_down = False
+    flash_text, flash_until = "", 0.0
     if output is not None:
         from .controller import Controller
         sw, sh = output.screen_size()
@@ -125,6 +126,16 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
                 stats.control_state = controller.state.value
                 stats.control_progress = controller.progress(t)
                 stats.control_hint = controller.phase_hint(t)
+                stats.control_hand_id = controller.control_id
+                stats.control_ring = controller.grab_progress(t)
+                names = {"click": "CLICK", "right_click": "RIGHT CLICK", "down": "GRAB", "up": "DROP"}
+                for a in acts:
+                    if a.kind in names:
+                        flash_text = "DOUBLE CLICK" if a.kind == "click" and a.count == 2 else names[a.kind]
+                        flash_until = time.monotonic() + 0.6
+                if flash_until and time.monotonic() > flash_until:
+                    flash_text, flash_until = "", 0.0
+                stats.control_flash = flash_text
                 stats.control_log = list(controller.log)
             if on_frame:
                 on_frame(hands, t)

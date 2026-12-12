@@ -71,4 +71,8 @@ pinch_open_ratio = 0.6         # ... clearly apart: thumb to index distance over
 hold_to_grab_s = 1.0           # pinch held this long: mouse down (grab); release to drop
 double_click_s = 0.6           # next pinch starts within this time after a click: double click
 double_click_max_move_px = 15.0
+# Secondary click gesture. "three_finger" (thumb on index + middle) read curled fingers as a
+# fist and turned double pinches into secondary clicks, so it is off until a new gesture is
+# chosen. With "off" a three finger pinch counts as a normal pinch.
+secondary_click = "off"
 emergency_hotkey = "ctrl+alt+cmd"   # hold Control+Option+Command: emergency stop (again to resume)

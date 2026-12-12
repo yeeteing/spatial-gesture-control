@@ -44,6 +44,9 @@ class Stats:
     control_progress: float = 0.0
     control_log: List[str] = field(default_factory=list)
     control_hint: str = ""
+    control_hand_id: Optional[int] = None
+    control_ring: float = 0.0            # grab progress 0..1, drawn around the fingertip
+    control_flash: str = ""              # "CLICK" etc., shown at the hand for a moment
 
 
 def _panel(img: np.ndarray, x: int, y: int, w: int, h: int, alpha: float = 0.62) -> None:
@@ -160,6 +163,21 @@ HELP = ["q / Esc  quit", "space    pause", "k        toggle skeleton", "s       
 
 
 
+def draw_feedback(out: np.ndarray, hand: TrackedHand, stats: Stats) -> None:
+    """Ring around the fingertip that fills while a pinch is held (full = grab), and a
+    large flash at the hand when a click is sent."""
+    h, w = out.shape[:2]
+    tip = (int(hand.index_tip[0] * w), int(hand.index_tip[1] * h))
+    if stats.control_ring > 0:
+        cv2.circle(out, tip, 30, GREY, 2, cv2.LINE_AA)
+        cv2.ellipse(out, tip, (30, 30), -90, 0, int(360 * stats.control_ring), AMBER, 5, cv2.LINE_AA)
+    if stats.control_flash:
+        (tw, _), _ = cv2.getTextSize(stats.control_flash, FONT, 1.1, 3)
+        x, y = max(10, tip[0] - tw // 2), max(40, tip[1] - 45)
+        _glow(out, tip, GREEN, 20)
+        _text(out, stats.control_flash, x, y, GREEN, 1.1, 3)
+
+
 def draw_control(out: np.ndarray, stats: Stats) -> None:
     """Top center status indicator (a preview of the Phase 5 indicator) and action log."""
     W = out.shape[1]
@@ -199,6 +217,8 @@ def render(img: np.ndarray, hands: List[TrackedHand], stats: Stats, cfg: AppConf
         out = cv2.copyMakeBorder(out, 0, 600 - out.shape[0], 0, 0, cv2.BORDER_CONSTANT, value=(12, 12, 12))
     for hand in hands:
         draw_hand(out, hand, stats.show_skeleton)
+        if stats.control_mode != "off" and hand.track_id == stats.control_hand_id:
+            draw_feedback(out, hand, stats)
     W = out.shape[1]
     # Status bar.
     _panel(out, 10, 10, 455, 54)
