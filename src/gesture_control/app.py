@@ -81,7 +81,8 @@ def show(window: str, img: np.ndarray, width: int) -> None:
 def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window: bool = True,
         recorder: Optional[LandmarkRecorder] = None, save_last: Optional[Path] = None,
         on_frame: Optional[Callable[[List[TrackedHand], float], None]] = None,
-        blank_size: Tuple[int, int] = (1280, 720), output=None, overlay=None) -> Summary:
+        blank_size: Tuple[int, int] = (1280, 720), output=None, overlay=None,
+        finder=None) -> Summary:
     """Main loop. With `output` (a mouse.DryRunOutput or QuartzOutput) Phase 2 control runs.
     With `overlay` (glow.GlowOverlay) the on screen glow and status pill are drawn; without
     the debug window, state changes are also printed to the terminal."""
@@ -95,6 +96,10 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
         sw, sh = output.screen_size()
         controller = Controller(cfg, screen=(sw, sh), cursor=output.cursor() or (sw / 2, sh / 2))
         stats.control_mode = "live" if output.live else "dry_run"
+        if finder is not None:     # magnetic snapping (snap.AXTargetFinder looks up the targets)
+            from .snap import Snapper
+            c = cfg.control
+            controller.snapper = Snapper(c.snap_radius, c.snap_release, tuple(c.snap_max_size))
     summary = Summary()
     frame_times: deque = deque(maxlen=30)
     last_vis = None
@@ -122,7 +127,11 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
                 real = output.cursor()
                 if real is not None:      # follow the real cursor (the trackpad may have moved it)
                     controller.cursor = real
+                if finder is not None:
+                    controller.snapper.set_targets(finder.targets())
                 acts += controller.update(hands, t)
+                if finder is not None:
+                    finder.request(*(controller.raw_cursor or controller.cursor))
                 output.perform(acts)
                 summary.actions += sum(a.kind not in ("move", "drag") for a in acts)
                 stats.control_state = controller.state.value
@@ -198,6 +207,8 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
             output.close()
         if overlay is not None:
             overlay.close()
+        if finder is not None:
+            finder.close()
         if save_last is not None and last_vis is not None:
             Path(save_last).parent.mkdir(parents=True, exist_ok=True)
             cv2.imwrite(str(save_last), last_vis)

@@ -219,6 +219,10 @@ def main(argv=None) -> int:
             overlay = create_overlay(output.screen_size())
             if overlay is not None and not args.debug:
                 show = False      # the glow is the feedback; the debug window only with --debug
+        finder = None
+        if output is not None and not args.replay and cfg.control.snap and cfg.control.cursor_mode == "absolute":
+            from .snap import create_finder
+            finder = create_finder()
         if mode == "live":
             print("LIVE: gestures control the mouse. Emergency stop: hold "
                   f"{cfg.control.emergency_hotkey.replace('+', ' + ')}" + (" (or press x in the window)." if show else "."))
@@ -228,7 +232,7 @@ def main(argv=None) -> int:
               + ("Press q or Esc in the window (or Ctrl+C here) to quit." if show else
                  "Quit with Ctrl+C here. Add --debug for the debug window."))
         summary = app.run(cfg, steps, name, show_window=show, recorder=recorder, save_last=args.save_last,
-                          output=output, overlay=overlay)
+                          output=output, overlay=overlay, finder=finder)
     except RuntimeError as e:
         print(str(e), file=sys.stderr)
         return 1

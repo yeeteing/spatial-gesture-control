@@ -22,6 +22,7 @@ from typing import Optional, Tuple
 
 GLOW_SIZE = 200          # glow window, points (square, centered on the cursor)
 PILL_SIZE = (230, 30)    # status pill, top center
+TARGET_PAD = 8           # highlight drawn this far around a snapped target
 
 COLORS = {               # r, g, b (0..1)
     "approach": (0.35, 0.80, 1.00),   # cyan
@@ -176,7 +177,31 @@ def _view_classes():
             AppKit.NSString.stringWithString_(self.text).drawAtPoint_withAttributes_(
                 NSMakePoint(30, (h - 17) / 2), attrs)
 
-    _VIEW_CLASSES = (GlowView, PillView)
+    class TargetView(AppKit.NSView):
+        """Highlight around the target the cursor snapped onto (magnetic snapping)."""
+        def initWithFrame_(self, frame):
+            self = objc.super(TargetView, self).initWithFrame_(frame)
+            if self is not None:
+                self.on = False
+            return self
+
+        def isOpaque(self):
+            return False
+
+        def drawRect_(self, rect):
+            AppKit.NSColor.clearColor().set()
+            AppKit.NSRectFill(self.bounds())
+            if not self.on:
+                return
+            b = AppKit.NSInsetRect(self.bounds(), TARGET_PAD / 2, TARGET_PAD / 2)
+            path = AppKit.NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(b, 8, 8)
+            rgba(COLORS["approach"], 0.12).set()
+            path.fill()
+            path.setLineWidth_(2.5)
+            rgba(COLORS["approach"], 0.85).set()
+            path.stroke()
+
+    _VIEW_CLASSES = (GlowView, PillView, TargetView)
     return _VIEW_CLASSES
 
 
@@ -203,7 +228,7 @@ class GlowOverlay:
         # Accessory: no Dock icon and no menu bar of its own; never steals focus.
         self.app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
         self.app.finishLaunching()
-        GlowView, PillView = _view_classes()
+        GlowView, PillView, TargetView = _view_classes()
         screen = AppKit.NSScreen.mainScreen() or AppKit.NSScreen.screens()[0]
         self.frame = screen.frame()
         self.screen_size = screen_size
@@ -212,11 +237,14 @@ class GlowOverlay:
         top = self.frame.origin.y + self.frame.size.height
         x = self.frame.origin.x + (self.frame.size.width - pw) / 2
         self.pill_win, self.pill = self._window(NSMakeRect(x, top - ph - 34, pw, ph), PillView)
+        self.target_win, self.target = self._window(NSMakeRect(0, 0, 10, 10), TargetView)
+        self._last_target = None
         self._last_pill = None
         self._last_style = None
         self._last_pos = None
         self.glow_win.orderFrontRegardless()
         self.pill_win.orderFrontRegardless()
+        self.target_win.orderFrontRegardless()
 
     def _window(self, rect, view_cls):
         AK = self.AppKit
@@ -250,6 +278,19 @@ class GlowOverlay:
             self.glow.s = s
             self.glow.setNeedsDisplay_(True)
             self._last_style = s
+        tgt = glow.target if glow.state != "hidden" else None
+        if tgt != self._last_target:
+            self.target.on = tgt is not None
+            if tgt is not None:
+                tx, ty, tw, th = tgt
+                kx, ky = self.frame.size.width / max(sw, 1), self.frame.size.height / max(sh, 1)
+                x0 = self.frame.origin.x + tx * kx - TARGET_PAD
+                y0 = self.frame.origin.y + self.frame.size.height - (ty + th) * ky - TARGET_PAD
+                self.target_win.setFrame_display_(((x0, y0), (tw * kx + 2 * TARGET_PAD,
+                                                              th * ky + 2 * TARGET_PAD)), False)
+                self.target.setFrame_(((0, 0), (tw * kx + 2 * TARGET_PAD, th * ky + 2 * TARGET_PAD)))
+            self.target.setNeedsDisplay_(True)
+            self._last_target = tgt
         text, color = pill_text(state, progress, live)
         key = (text, color, round(progress, 2))
         if key != self._last_pill:
@@ -268,8 +309,8 @@ class GlowOverlay:
             if ev is None:
                 break
             self.app.sendEvent_(ev)
-        self.glow_win.displayIfNeeded()
-        self.pill_win.displayIfNeeded()
+        for w in (self.glow_win, self.pill_win, self.target_win):
+            w.displayIfNeeded()
         try:
             from Quartz import CATransaction  # type: ignore[import-not-found]
             CATransaction.flush()
@@ -277,7 +318,7 @@ class GlowOverlay:
             pass
 
     def close(self) -> None:
-        for w in (self.glow_win, self.pill_win):
+        for w in (self.glow_win, self.pill_win, self.target_win):
             try:
                 w.orderOut_(None)
             except Exception:  # noqa: BLE001

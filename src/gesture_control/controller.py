@@ -70,6 +70,7 @@ class Glow:
     y: float = 0.0
     count: int = 0               # pinches so far in a double or triple pinch
     result: str = ""             # click, double click, right click, grab, drop (once decided)
+    target: Optional[Tuple[float, float, float, float]] = None   # snapped target frame (x, y, w, h)
     result_age: float = 0.0      # seconds since the result was decided
 
 
@@ -103,6 +104,8 @@ class Controller:
     log: Deque[str] = field(default_factory=lambda: deque(maxlen=6))
     hand_seen: Optional[Tuple[float, float]] = None             # t and thumb to index ratio, last frame
     result: Optional[Tuple[float, str]] = None                  # t and name of the last decided result
+    snapper: Optional[object] = None                            # snap.Snapper (magnetic snapping)
+    raw_cursor: Optional[Tuple[float, float]] = None            # cursor before snapping
     cursor_filter: OneEuroFilter = None  # type: ignore[assignment]
 
     def __post_init__(self):
@@ -163,6 +166,9 @@ class Controller:
         """
         c, pc = self.cfg.control, self.cfg.pose
         g = Glow(x=self.cursor[0], y=self.cursor[1])
+        if self.snapper is not None and self.state == State.ACTIVE \
+                and not (self.pinch is not None and self.pinch.grabbed):
+            g.target = self.snapper.current
         if self.result is not None and t - self.result[0] <= 1.0:
             g.result, g.result_age = self.result[1], t - self.result[0]
         if self.state not in (State.ACTIVE, State.DEACTIVATING) or self.hand_seen is None \
@@ -368,6 +374,14 @@ class Controller:
             new = self._absolute_target(h, t)
             if new is None:
                 return acts
+            self.raw_cursor = new
+            if self.snapper is not None:
+                if p is not None and p.grabbed:
+                    self.snapper.clear()          # dragging: follow the hand exactly
+                else:
+                    new = self.snapper.apply(*new)
+                    if np.hypot(new[0] - self.cursor[0], new[1] - self.cursor[1]) < 0.5:
+                        return acts               # held on the target: nothing to send
         else:
             new = self._relative_target(h)
             if new is None:
@@ -390,7 +404,8 @@ class Controller:
         f = self.cursor_filter(np.clip([u, v], 0.0, 1.0), t)
         fx, fy = float(f[0]) * (self.screen[0] - 1), float(f[1]) * (self.screen[1] - 1)
         self.last_palm = np.asarray(h.palm, dtype=float)
-        if np.hypot(fx - self.cursor[0], fy - self.cursor[1]) < c.absolute_deadzone_px:
+        ref = self.raw_cursor if self.snapper is not None and self.raw_cursor is not None else self.cursor
+        if np.hypot(fx - ref[0], fy - ref[1]) < c.absolute_deadzone_px:
             return None
         return fx, fy
 
