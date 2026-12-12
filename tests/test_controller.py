@@ -176,3 +176,11 @@ def test_three_finger_pinch_off_by_default_counts_as_click():
     s.run(0.25, lambda i, n: hand(Pose.PINCH_TWO, pinch=0.15))
     s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
     assert [(a.kind, a.count) for a in s.actions if a.kind != "move"] == [("click", 1), ("click", 2)]
+
+
+def test_double_pinch_with_small_opening_still_double_clicks():
+    s = Script().activate().pinch(0.25)
+    s.run(0.15, lambda i, n: hand(Pose.POINT, pinch=0.5))       # fingers open only a little
+    s.run(0.25, lambda i, n: hand(Pose.PINCH, pinch=0.15))
+    s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
+    assert [a.count for a in s.actions if a.kind == "click"] == [1, 2]

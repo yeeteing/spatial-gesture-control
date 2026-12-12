@@ -272,3 +272,10 @@ a double pinch produced a secondary click; the cursor did not shake.
   grab), and CLICK / DOUBLE CLICK / GRAB / DROP flashes at the hand for 0.6 s.
 * Camera wait 33 ms per frame (15 fps) and raw jitter 14 px: consistent with dim light.
 Tests: 51 pass.
+Replay of recordings/phase2b.jsonl (3 minutes): with the old three finger mapping it sent 5
+secondary clicks (the user reported this). With the new default none. Pinch durations
+(stable pose): 0.33 to 4.3 s, median about 1.5 s, so most pinches became grabs under the 1 s
+rule; asked the user whether to keep 1 s now that the ring shows it. Three pinches started
+from a half closed hand (ratio 0.4 before) and were ignored by the quick close rule, as
+designed. Second pinch of a double click no longer needs the quick close (the fingers open
+only to about 0.6 between the two). Tests: 52 pass.

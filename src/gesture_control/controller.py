@@ -202,6 +202,10 @@ class Controller:
                 lt, lx, ly = self.last_click
                 self.pinch.double = (t - lt <= c.double_click_s and
                                      np.hypot(self.cursor[0] - lx, self.cursor[1] - ly) <= c.double_click_max_move_px)
+                # Between the two pinches of a double click the fingers open only a little
+                # (0.6 in the second live test), so the second pinch needs no quick close.
+                if self.pinch.double:
+                    self.pinch.valid = True
             self.freeze_until = t + c.click_freeze_s
             if self.pinch.valid and pose == Pose.PINCH_TWO:
                 acts.append(Action("right_click", *self.cursor))
