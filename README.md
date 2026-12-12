@@ -24,6 +24,22 @@ cd spatial-gesture-control
 ./run.sh --live               # Phase 2 controls the real mouse
 ```
 
+### One click start from the Dock
+
+Run this once on the Mac:
+
+```bash
+./scripts/make_launcher.sh
+```
+
+It creates `~/Applications/Spatial Gesture Control.app`; drag it into the Dock. Clicking it
+opens Apple Terminal and runs `launch.command`, which pulls the latest version from GitHub
+(fast forward only, it never overwrites local changes), refreshes `.venv` when the
+requirements changed, and starts `./run.sh --live`. Because everything still runs inside
+Terminal, the camera and Accessibility permissions Terminal already has keep working.
+Quit with Control + C in that window; the emergency stop is Control + Option + Command.
+You can also double click `launch.command` in Finder.
+
 ### Phase 2 gestures
 
 | Gesture | Action |
