@@ -58,10 +58,25 @@ def tip_distance_ratio(world: np.ndarray, a: int, b: int) -> float:
     return float(np.linalg.norm(world[a] - world[b]) / palm_size(world))
 
 
-def image_distance_ratio(landmarks: np.ndarray, image_size, a: int, b: int) -> float:
-    """Same ratio measured in the 2D image (aspect corrected)."""
+PALM_SEGMENTS = ((WRIST, MIDDLE_MCP), (WRIST, INDEX_MCP), (WRIST, PINKY_MCP), (INDEX_MCP, PINKY_MCP))
+
+
+def image_distance_ratio(landmarks: np.ndarray, image_size, a: int, b: int,
+                         world: np.ndarray = None) -> float:
+    """Same ratio measured in the 2D image (aspect corrected).
+
+    With `world`, the image scale (pixels per meter) comes from the palm segment that is
+    least foreshortened, so the ratio stays right when the hand points at the camera.
+    Dividing by the 2D wrist to knuckle length alone (the old way) inflated the ratio
+    about threefold at that angle and lost every pinch (hand angle test, 2026-12-12).
+    """
     p = landmarks[:, :2] * np.asarray(image_size, dtype=float)
-    return float(np.linalg.norm(p[a] - p[b]) / max(np.linalg.norm(p[MIDDLE_MCP] - p[WRIST]), 1e-6))
+    d = float(np.linalg.norm(p[a] - p[b]))
+    if world is None:
+        return d / max(float(np.linalg.norm(p[MIDDLE_MCP] - p[WRIST])), 1e-6)
+    scale = max(float(np.linalg.norm(p[i] - p[j])) / max(float(np.linalg.norm(world[i] - world[j])), 1e-6)
+                for i, j in PALM_SEGMENTS)
+    return d / max(scale * palm_size(world), 1e-6)
 
 
 def robust_pinch_ratio(hand: RawHand, a: int, b: int) -> float:
@@ -74,7 +89,7 @@ def robust_pinch_ratio(hand: RawHand, a: int, b: int) -> float:
     r3 = tip_distance_ratio(hand.world, a, b)
     if tuple(hand.image_size) == (1, 1):
         return r3
-    return max(r3, image_distance_ratio(hand.landmarks, hand.image_size, a, b))
+    return max(r3, image_distance_ratio(hand.landmarks, hand.image_size, a, b, hand.world))
 
 
 def palm_normal(world: np.ndarray, handedness: str) -> np.ndarray:
