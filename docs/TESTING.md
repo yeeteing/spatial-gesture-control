@@ -74,7 +74,7 @@ the trackpad and the emergency hotkey in mind (hold Control + Option + Command).
 | 7 | Relax the hand, thumb resting on the index | no click |
 | 8 | Pinch and hold 1 s, move, release | drags a Finder file or a window, then drops it |
 | 9 | Three finger pinch | context menu (secondary click) |
-| 10 | Lower both hands | DEACTIVATING, then INACTIVE after 1.5 s; a held grab is released |
+| 10 | Lower your hand, wait, raise it and point | pill says Paused, then control continues at once (no palm hold), cursor under the finger; a held drag is dropped |
 | 11 | Hold Control + Option + Command | STOPPED; gestures do nothing until pressed again |
 | 12 | Press q | app quits, mouse button never left held |
 

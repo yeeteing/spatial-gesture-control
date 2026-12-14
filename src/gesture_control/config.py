@@ -103,6 +103,7 @@ class ControlConfig:
     tip_learn_min_ratio: float = 0.7    # fingertip offset is learned only with thumb and index this far apart
     activate_hold_s: float = 0.7
     activate_max_speed: float = 0.15    # palm speed, frame widths per second
+    lower_hand: str = "pause"               # pause: lowering pauses, raising resumes | off: turns off
     deactivate_after_s: float = 1.5
     lowered_y: float = 0.92             # a palm below this image height counts as lowered
     gain_min: float = 1.2               # screen widths per frame width of hand motion, slow

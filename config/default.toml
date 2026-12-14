@@ -88,6 +88,9 @@ exit_window_s = 0.6            # this time before leaving, the cursor goes back 
 tip_learn_min_ratio = 0.7      # the fingertip position is followed only while it is away from the thumb
 activate_hold_s = 0.7          # hold an open palm (facing the camera, still) this long to activate
 activate_max_speed = 0.15      # palm must move slower than this (frame widths per second)
+lower_hand = "pause"           # "pause": lowering the hand pauses control and raising it resumes at
+                               # once (decision 2026-12-14; turn off with Control + Option + Command);
+                               # "off": no raised hand for deactivate_after_s turns control off
 deactivate_after_s = 1.5       # no raised hand for this long: deactivate
 lowered_y = 0.92               # a palm below this height (0 top, 1 bottom) counts as lowered
 gain_min = 1.2                 # cursor speed: screen widths per frame width of hand motion, slow
