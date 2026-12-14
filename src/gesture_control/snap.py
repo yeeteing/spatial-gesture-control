@@ -53,11 +53,23 @@ def _same(a: Rect, b: Rect, tol: float = 3.0) -> bool:
     return all(abs(u - v) <= tol for u, v in zip(a, b))
 
 
+def _separate(rects: Sequence[Rect]) -> List[Rect]:
+    """One frame per element: nested frames (an icon inside its cell) count once."""
+    out: List[Rect] = []
+    for r in sorted(rects, key=lambda r: r[2] * r[3]):
+        cx, cy = r[0] + r[2] / 2, r[1] + r[3] / 2
+        if not any(_distance((cx, cy), k) == 0 or _distance((k[0] + k[2] / 2, k[1] + k[3] / 2), r) == 0
+                   for k in out):
+            out.append(r)
+    return out
+
+
 @dataclass
 class Snapper:
     radius: float = 28.0                 # snap when the cursor is this close to a target (points)
     release: float = 44.0                # stay snapped until this far away (hysteresis)
     max_size: Tuple[float, float] = (240.0, 120.0)   # snap an axis only if the target is smaller
+    crowd: int = 2                       # this many separate targets in reach: highlight only
     targets: List[Rect] = field(default_factory=list)
     current: Optional[Rect] = None
 
@@ -68,6 +80,15 @@ class Snapper:
         """Snapped cursor position for the raw position (x, y)."""
         p = (x, y)
         snappable = [r for r in self.targets if r[2] <= self.max_size[0] or r[3] <= self.max_size[1]]
+        if self.crowd > 1:
+            # Live test 9: where targets sit close together (toolbars, lists, links in text)
+            # the cursor hopped from center to center and felt stuck. With several separate
+            # targets in reach it moves freely; the one under it is only highlighted.
+            near = _separate([r for r in snappable if _distance(p, r) <= self.radius])
+            if len(near) >= self.crowd:
+                inside = [r for r in snappable if _distance(p, r) == 0]
+                self.current = min(inside, key=lambda r: r[2] * r[3]) if inside else None
+                return x, y
         best, best_d = None, None
         for r in snappable:
             d = _distance(p, r)

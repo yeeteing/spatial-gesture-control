@@ -120,6 +120,8 @@ snap_radius = 28.0             # points: snap when the cursor comes this close t
 snap_release = 44.0            # points: stay on the target until this far away
 snap_max_size = [240.0, 120.0] # snap an axis only for targets smaller than this (a wide list row
                                # snaps vertically only)
+snap_crowd = 2                 # this many separate targets within reach: no pull, only the highlight
+                               # (live test 9: among close buttons the cursor hopped and felt stuck)
 glow = true                    # on screen glow at the cursor and a status pill at the top (macOS);
                                # the debug window then appears only with --debug
 emergency_hotkey = "ctrl+alt+cmd"   # hold Control+Option+Command: emergency stop (again to resume)

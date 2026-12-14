@@ -99,7 +99,7 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
         if finder is not None:     # magnetic snapping (snap.AXTargetFinder looks up the targets)
             from .snap import Snapper
             c = cfg.control
-            controller.snapper = Snapper(c.snap_radius, c.snap_release, tuple(c.snap_max_size))
+            controller.snapper = Snapper(c.snap_radius, c.snap_release, tuple(c.snap_max_size), int(c.snap_crowd))
     summary = Summary()
     frame_times: deque = deque(maxlen=30)
     last_vis = None
