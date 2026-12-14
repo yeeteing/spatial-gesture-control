@@ -602,3 +602,14 @@ travelled 0.04; nothing showed that a drag was coming.
 Replay: phase2j drags start 0.13 s and 1 s earlier; phase2i's first selection attempt
 (65 s) now drags too; phase2h and phase2j clicks unchanged; phase2g one more drag (a
 pinch while lowering the hand, 38 px at the screen bottom). Tests: 87 pass.
+
+## 2026-12-14 Live test 10: snapping still stuck in the menu bar
+Recording phase2j (59 to 70 s, along the macOS and Chrome menu bars). The crowd rule
+never applied there: the lookup sampled only 26 pt around the cursor, so from the
+middle of a 40 to 80 pt wide menu item it never saw the neighbours, and it counted
+targets within the 28 pt snap radius, where neighbours 30 pt away did not count.
+* The lookup samples two rings, 20 and 48 pt, left, right, up and down (9 points, as
+  before).
+* Targets count as crowded within the release distance (44 pt), not the snap radius.
+Not replayable (recordings hold no screen targets); a menu bar test covers it.
+Tests: 88 pass.

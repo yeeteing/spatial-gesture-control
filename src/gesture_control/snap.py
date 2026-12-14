@@ -69,7 +69,7 @@ class Snapper:
     radius: float = 28.0                 # snap when the cursor is this close to a target (points)
     release: float = 44.0                # stay snapped until this far away (hysteresis)
     max_size: Tuple[float, float] = (240.0, 120.0)   # snap an axis only if the target is smaller
-    crowd: int = 2                       # this many separate targets in reach: highlight only
+    crowd: int = 2                       # this many separate targets within `release`: highlight only
     targets: List[Rect] = field(default_factory=list)
     current: Optional[Rect] = None
 
@@ -83,8 +83,10 @@ class Snapper:
         if self.crowd > 1:
             # Live test 9: where targets sit close together (toolbars, lists, links in text)
             # the cursor hopped from center to center and felt stuck. With several separate
-            # targets in reach it moves freely; the one under it is only highlighted.
-            near = _separate([r for r in snappable if _distance(p, r) <= self.radius])
+            # targets within the release distance it moves freely; the one under it is only
+            # highlighted. (Live test 10: counted within the snap radius, the middle of a
+            # menu bar item still pulled, its neighbours 30 pt away.)
+            near = _separate([r for r in snappable if _distance(p, r) <= self.release])
             if len(near) >= self.crowd:
                 inside = [r for r in snappable if _distance(p, r) == 0]
                 self.current = min(inside, key=lambda r: r[2] * r[3]) if inside else None
@@ -123,7 +125,7 @@ class Snapper:
 class AXTargetFinder:
     """Looks up clickable accessibility elements around a point, in a background thread."""
 
-    def __init__(self, ring: float = 26.0, interval: float = 0.06):
+    def __init__(self, ring: Tuple[float, ...] = (20.0, 48.0), interval: float = 0.06):
         if sys.platform != "darwin":
             raise RuntimeError("magnetic snapping needs macOS")
         import ApplicationServices as AS  # type: ignore[import-not-found]
@@ -173,10 +175,12 @@ class AXTargetFinder:
             time.sleep(self.interval)
 
     def _lookup(self, p: Tuple[float, float]) -> List[Rect]:
-        r = self.ring
-        pts = [p] + [(p[0] + dx * r, p[1] + dy * r)
-                     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (0.7, 0.7), (-0.7, 0.7),
-                                    (0.7, -0.7), (-0.7, -0.7))]
+        # Two rings left, right, up and down: the near one finds the target under the
+        # cursor, the far one its neighbours. Live test 10: with one ring at 26 pt a menu bar
+        # item (40 to 80 pt wide) never showed its neighbours, so the crowd rule never
+        # applied and the cursor hopped from item to item.
+        pts = [p] + [(p[0] + dx * r, p[1] + dy * r) for r in self.ring
+                     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
         out: List[Rect] = []
         for q in pts:
             rect = self._clickable_at(q)

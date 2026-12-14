@@ -93,3 +93,13 @@ def test_follows_a_target_that_grows_like_a_magnified_dock_icon():
     grown = (92.0, 84.0, 80.0, 80.0)
     s.set_targets([grown])
     assert s.apply(132, 132) == (132.0, 124.0) and s.current == grown
+
+
+def test_menu_bar_items_count_as_crowded_from_their_middle():
+    """Live test 10: in the menu bar the cursor still hopped from item to item. From the
+    middle of a 60 pt item its neighbours are 30 pt away: crowded, so no pull."""
+    items = [(x, 0.0, 60.0, 24.0) for x in (100.0, 160.0, 220.0)]
+    s = Snapper()
+    s.set_targets(items)
+    assert s.apply(190, 14) == (190, 14) and s.current == items[1]
+    assert s.apply(205, 14) == (205, 14) and s.current == items[1]
