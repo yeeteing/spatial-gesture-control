@@ -421,3 +421,45 @@ def test_hand_dropping_while_pinched_clicks_instead_of_dragging():
     s.run(0.5, lambda i, n: hand(Pose.PINCH, y=0.5 + 0.25 * i / (n - 1), pinch=0.15))
     s.run(0.3, lambda i, n: hand(Pose.POINT, y=0.75, pinch=0.8))
     assert s.kinds() == ["click"]
+
+
+def _box_hand(s, u, v, pose=Pose.POINT, pinch=0.8):
+    b = s.c.cfg.control.box
+    return hand(pose, x=b[0] + u * (b[2] - b[0]), y=b[1] + v * (b[3] - b[1]), pinch=pinch)
+
+
+def test_cursor_holds_while_fingers_close():
+    """Live test 6: the fingertip moves toward the thumb while pinching, which dragged the
+    cursor up to 234 px off the target."""
+    s = Script().activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5))
+    at = s.c.cursor
+    # Closing: ratio falls 0.8 -> 0.4 while the pointer slides 0.1 of the screen.
+    s.run(0.3, lambda i, n: _box_hand(s, 0.5 + 0.1 * i / (n - 1), 0.5, pinch=0.8 - 0.4 * i / (n - 1)))
+    assert np.hypot(s.c.cursor[0] - at[0], s.c.cursor[1] - at[1]) < 50     # 100 px without the hold
+
+
+def test_click_lookback_never_reaches_before_pointing_started():
+    """Live test 6 (167 s): a pinch right after the hand came up clicked 270 px away, where
+    the cursor had been before."""
+    s = Script().activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.2, 0.2))
+    s.run(0.5, lambda i, n: None)                            # hand gone briefly
+    s.run(0.15, lambda i, n: _box_hand(s, 0.7, 0.7))         # back up elsewhere
+    s.run(0.2, lambda i, n: _box_hand(s, 0.7, 0.7, Pose.PINCH, 0.15))
+    s.run(0.2, lambda i, n: _box_hand(s, 0.7, 0.7))
+    click = next(a for a in s.actions if a.kind == "click")
+    assert click.x > 500 and click.y > 500
+
+
+def test_lowering_the_hand_puts_the_cursor_back():
+    """Live test 6: lowering the hand dragged the cursor 220 to 690 px down."""
+    s = Script().activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.3))
+    at = s.c.cursor
+    s.run(0.3, lambda i, n: _box_hand(s, 0.5, 0.3 + 0.9 * i / (n - 1)))   # drops fast
+    s.run(0.3, lambda i, n: None)                                          # out of view
+    assert np.hypot(s.c.cursor[0] - at[0], s.c.cursor[1] - at[1]) < 30

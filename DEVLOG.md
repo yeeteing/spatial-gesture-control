@@ -403,3 +403,22 @@ was dropping with the fingers still together, moving from the press on.
 * Replay phase2f: drags 3 to 1 (the one left started from a fist, low in the frame), clicks
   18 to 20, double clicks 3 to 4. phase2b to phase2e unchanged.
 Tests: 79 pass.
+
+## 2026-12-14 Live test 6: cursor moves while pinching and when lowering the hand
+User: the cursor moves away when pinching (hard to click text in VS Code), and moves a
+little when the hand goes down. Replay of phase2f:
+* while the fingers closed the cursor drifted up to 234 px (p90 54 px);
+* the click lookback could reach back before pointing restarted (167 s: 270 px jump to
+  where the cursor had been before the hand came up);
+* lowering the hand dragged the cursor 220 to 690 px down before control ended.
+Changes:
+* approach_drop 0.12 within approach_window_s 0.4: the cursor holds still while the pinch
+  ratio falls from its recent widest. Cost: about 3 to 6% of pointing frames hold briefly
+  without a pinch following (thumb movement).
+* Lookbacks never reach before pointing (re)started.
+* exit_drop 0.1 within exit_window_s 0.6: when the hand leaves after dropping, the cursor
+  goes back to where it was before the drop.
+Replay phase2f: drift while closing p90 54 to 1 px (max 234 to 50); cursor travel while
+lowering 219 and 685 px to 0 and 15 px. Clicks unchanged (20 clicks, 4 double clicks,
+1 right click, 1 drag); phase2b: two pinches now chain, steadier cursor (1 double click
+and 1 right click instead of 2 double clicks). Tests: 82 pass.
