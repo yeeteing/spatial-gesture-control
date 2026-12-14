@@ -648,7 +648,13 @@ class Controller:
             return False
         r = self.ratios[-1][1]
         recent = [rr for (tt, rr) in self.ratios if t - tt <= c.approach_window_s]
-        return r < c.pinch_open_ratio and max(recent) - r >= c.approach_drop
+        if r < c.pinch_open_ratio and max(recent) - r >= c.approach_drop:
+            return True
+        # Live test 11 (phase2k, 36 s): the index swung down onto the thumb in 0.1 s; the
+        # ratio was still above pinch_open_ratio while the cursor dove 180 px. A fast fall
+        # holds at once, wherever it starts.
+        fast = [rr for (tt, rr) in self.ratios if t - tt <= c.approach_fast_s]
+        return c.approach_fast_drop > 0 and max(fast) - r >= c.approach_fast_drop
 
     def _restore_on_exit(self, t: float) -> List[Action]:
         """The hand dropped out of control: put the cursor back where it was before the

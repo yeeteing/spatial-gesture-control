@@ -109,6 +109,8 @@ class ControlConfig:
     too_close_hold_s: float = 0.5           # ... and only once it lasts this long
     approach_drop: float = 0.12             # cursor holds while the pinch ratio falls this much (0 = off)
     approach_window_s: float = 0.4          # ... from its maximum within this time
+    approach_fast_drop: float = 0.15        # ... or falls this much (0 = off)
+    approach_fast_s: float = 0.1            # ... within this time, from any height
     exit_drop: float = 0.1                  # hand dropped this much (frame heights) before leaving:
     exit_window_s: float = 0.6              # ... within this time: cursor goes back to before the drop
     tip_learn_min_ratio: float = 0.45   # fingertip offset is learned only with thumb and index this far apart
