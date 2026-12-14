@@ -232,7 +232,7 @@ def test_absolute_cursor_matches_hand_position():
     box = s.c.cfg.control.box
     s.run(1.0, lambda i, n: hand(Pose.POINT, x=box[0], y=box[1]))          # top left corner
     assert s.c.cursor[0] < 5 and s.c.cursor[1] < 5
-    s.run(1.0, lambda i, n: hand(Pose.POINT, x=0.99, y=0.99))              # past the box: clamped
+    s.run(1.0, lambda i, n: hand(Pose.POINT, x=0.99, y=0.9))               # past the box: clamped
     assert s.c.cursor[0] > s.c.screen[0] - 5 and s.c.cursor[1] > s.c.screen[1] - 5
     s.run(1.0, lambda i, n: hand(Pose.POINT, x=0.5, y=(box[1] + box[3]) / 2))
     assert abs(s.c.cursor[0] - s.c.screen[0] / 2) < 5
@@ -492,3 +492,39 @@ def test_lowering_the_hand_pauses_and_raising_it_resumes_at_the_finger():
     s.run(0.5, lambda i, n: _box_hand(s, 0.8, 0.6))                      # raised, pointing
     assert s.c.state == State.ACTIVE
     assert abs(s.c.cursor[0] - 800) < 40 and abs(s.c.cursor[1] - 600) < 40
+
+
+# ---- distance based speed (experiment after live test 6) -------------------------------
+def _sized_hand(s, x, y, palm_len, pose=Pose.POINT):
+    """A hand whose apparent palm length is palm_len image widths (for distance tests)."""
+    from gesture_control.hand import MIDDLE_MCP, WRIST, INDEX_MCP, PINKY_MCP
+    world = np.zeros((21, 3))
+    world[MIDDLE_MCP] = (0, -0.09, 0)
+    world[INDEX_MCP] = (0.022, -0.085, 0)
+    world[PINKY_MCP] = (-0.03, -0.075, 0)
+    lm = np.zeros((21, 3))
+    lm[:, :2] = 0.5 + world[:, :2] * (palm_len / 0.09) * np.array([1.0, 1280 / 720])
+    h = hand(pose, x=x, y=y)
+    h.raw = SimpleNamespace(image_size=(1280, 720), landmarks=lm, world=world)
+    return h
+
+
+def test_far_away_the_same_arm_movement_crosses_the_screen():
+    s = Script().activate()
+    s.c.screen = (1000.0, 1000.0)
+    b = s.c.cfg.control.box
+    cx = (b[0] + b[2]) / 2
+    # At half the reference size (twice as far) the hand moves half as far in the image.
+    s.run(0.8, lambda i, n: _sized_hand(s, cx, 0.38, 0.085))
+    s.run(0.8, lambda i, n: _sized_hand(s, cx + (b[2] - cx) / 2, 0.38, 0.085))
+    assert s.c.cursor[0] > 950
+
+
+def test_too_close_to_the_camera_pauses_control():
+    s = Script().activate()
+    s.run(0.5, lambda i, n: _sized_hand(s, 0.5, 0.4, 0.17))
+    assert s.c.state == State.ACTIVE
+    s.run(0.5, lambda i, n: _sized_hand(s, 0.5, 0.4, 0.4))
+    assert s.c.state == State.PAUSED and s.c.pause_reason == "too close"
+    s.run(0.5, lambda i, n: _sized_hand(s, 0.5, 0.4, 0.17))
+    assert s.c.state == State.ACTIVE

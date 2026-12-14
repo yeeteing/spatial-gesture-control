@@ -96,6 +96,9 @@ class ControlConfig:
     release_rise: float = 0.15          # pinch released when the fingers open this much from their closest
     press_drop: float = 0.12            # within a multi pinch: closing this much again is the next press
     click_lookback_s: float = 0.3       # a click lands where the cursor was this long before the press
+    distance_ref_palm: float = 0.17         # apparent palm length (image widths) the box is made for (0 = off)
+    distance_min_scale: float = 0.35        # far away the box shrinks to at most this share
+    too_close_palm: float = 0.30            # hand looks this big or bigger: too close, control pauses (0 = off)
     approach_drop: float = 0.12             # cursor holds while the pinch ratio falls this much (0 = off)
     approach_window_s: float = 0.4          # ... from its maximum within this time
     exit_drop: float = 0.1                  # hand dropped this much (frame heights) before leaving:

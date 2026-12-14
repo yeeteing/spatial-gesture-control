@@ -459,3 +459,16 @@ User approved: feature branches stay off main until tried, but the Dock app only
   bash is reading it; Control + C stops gesture control without killing the launcher.
 * launch_test.command and a second app, "Spatial Gesture Control (test)".
 Checked with a simulated GitHub remote here: test branch run, back to main, main run.
+
+## 2026-12-14 Experiment: distance based speed, too close pauses
+User idea after live test 6: speed should depend on the distance from the camera, and
+control should stop when too close to see well. Note: retest with the projector.
+* The fixed camera area (`box`) scales with the apparent palm length (least foreshortened
+  palm segment): 0.17 image widths (median at the MacBook in test 6) is the reference.
+  Further away the area shrinks (down to 0.35 of `box`), so the same arm movement still
+  crosses the screen. It cannot grow past `box`, which already fills the view at the
+  MacBook, so closer is not slower there.
+* too_close_palm 0.30: a hand that looks this big pauses control; the pill says "Too
+  close to the camera". Paused states (lowered or too close) no longer move or click.
+* Replay phase2f: area scale median 0.95 (p5 0.64), 10 of 6762 frames too close; clicks
+  unchanged. Experiment until live test 7. Tests: 87 pass.

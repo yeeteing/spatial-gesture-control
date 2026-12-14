@@ -81,6 +81,13 @@ release_rise = 0.15            # a pinch is released when thumb and index open t
                                # closest point in that pinch (follows your own pinch style)
 press_drop = 0.12              # during a double/triple pinch, closing again this much is the next pinch
 click_lookback_s = 0.3         # a click lands where you pointed this long before the pinch registered
+# Distance based speed (experiment after live test 6; retest with the projector): the camera
+# area mapped to the screen scales with how big the hand looks, so the same arm movement
+# crosses the screen at any distance from the camera.
+distance_ref_palm = 0.17       # palm length as a share of the image width that `box` is made for
+                               # (median at the MacBook in live test 6); 0 turns this off
+distance_min_scale = 0.35      # far away, the area shrinks to at most this share of `box`
+too_close_palm = 0.30          # the hand looks this big (too close to see well): control pauses
 approach_drop = 0.12           # the cursor holds still while thumb and index close this much from
 approach_window_s = 0.4        # their recent widest (live test 6: up to 234 px drift while pinching)
 exit_drop = 0.1                # lowering the hand: if it dropped this much (frame heights) within
