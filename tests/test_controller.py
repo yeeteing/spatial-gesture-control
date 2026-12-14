@@ -595,3 +595,32 @@ def test_a_few_big_palm_frames_do_not_pause():
     s = Script().activate()
     s.run(2.0, lambda i, n: _sized_hand(s, 0.5, 0.4, 0.8 if i % 3 == 0 else 0.2))
     assert s.c.state == State.ACTIVE and s.c.pause_reason == ""
+
+
+def test_finger_alone_moves_the_cursor_with_the_thumb_near():
+    """Live test 8 (phase2h): turning only the index finger, with the thumb resting near it
+    (pinch ratio 0.5 to 0.7), did not move the cursor."""
+    s = Script(cursor_box="fixed").activate()
+    def pointing(dx):
+        h = hand(Pose.POINT, x=0.5, y=0.6, pinch=0.55)       # palm stays put
+        h.index_tip = np.array([0.5 + dx, 0.45])
+        return h
+    s.run(0.8, lambda i, n: pointing(0.0))
+    x0 = s.c.cursor[0]
+    s.run(0.8, lambda i, n: pointing(0.1 * i / n))           # only the finger turns
+    assert s.c.cursor[0] - x0 > 60          # 150 px of finger (less with precision on)
+
+
+def test_reopening_after_a_click_does_not_move_the_cursor():
+    """The index lifts away from the thumb as a pinch opens; with the thumb near rule above
+    the cursor would follow that lift after every click."""
+    s = Script(cursor_box="fixed").activate()
+    def h(tip_y, pose=Pose.POINT, pinch=0.9):
+        x = hand(pose, x=0.5, y=0.6, pinch=pinch)
+        x.index_tip = np.array([0.5, tip_y])
+        return x
+    s.run(0.8, lambda i, n: h(0.45))
+    s.run(0.25, lambda i, n: h(0.5, Pose.PINCH, 0.15))
+    s.run(0.25, lambda i, n: h(0.5 - 0.05 * i / n, pinch=0.55))   # reopening, tip lifts
+    click = next(a for a in s.actions if a.kind == "click")
+    assert np.hypot(s.c.cursor[0] - click.x, s.c.cursor[1] - click.y) < 8   # 19 px without the hold

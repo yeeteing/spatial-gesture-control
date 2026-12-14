@@ -111,7 +111,9 @@ class ControlConfig:
     approach_window_s: float = 0.4          # ... from its maximum within this time
     exit_drop: float = 0.1                  # hand dropped this much (frame heights) before leaving:
     exit_window_s: float = 0.6              # ... within this time: cursor goes back to before the drop
-    tip_learn_min_ratio: float = 0.7    # fingertip offset is learned only with thumb and index this far apart
+    tip_learn_min_ratio: float = 0.45   # fingertip offset is learned only with thumb and index this far apart
+    tip_reopen_s: float = 0.3           # ... and not for this long after a pinch (the fingers reopen)
+    tip_relearn_ratio: float = 0.7      # ... unless they are already this far apart
     activate_hold_s: float = 0.7
     activate_max_speed: float = 0.15    # palm speed, frame widths per second
     lower_hand: str = "pause"               # pause: lowering pauses, raising resumes | off: turns off

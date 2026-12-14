@@ -544,3 +544,17 @@ degrees, short of the 65 for curled); a hand turned sideways also read the ring 
   pinky fully curled). Open palm, fist and pinch are unchanged.
 Replay phase2h: such frames 311 to 22, pointing frames 875 to 1236. phase2b to phase2e
 unchanged; phase2f one more click (69.2 s, a pinch from a relaxed point). Tests: 89 pass.
+
+## 2026-12-14 Live test 8: turning only the finger did not move the cursor
+Recording phase2h. The cursor follows the palm plus the fingertip's offset, learned only
+while thumb and index are apart (ratio 0.7 or more). A quarter of the pointing frames had
+the thumb resting near the index (0.5 to 0.7), which froze the offset: the cursor sat a
+median 127 px off where the finger pointed.
+* tip_learn_min_ratio 0.7 to 0.45; the offset follows faster (0.3 to 0.5 per frame).
+  The closing hold and the click lookback still keep a pinch from dragging the cursor.
+* For tip_reopen_s 0.3 after a pinch (unless the fingers are already 0.7 apart) the offset
+  holds: the index lifts away from the thumb as the pinch opens, which otherwise moved
+  the cursor after every click (19 px in the test).
+Replay phase2h: pointer to real fingertip median 127 to 9 px (thumb near), 30 to 13 px
+(thumb apart). phase2c to phase2f unchanged; phase2b 13 clicks, 3 double clicks, 1 right
+click (was 15, 1, 1). Tests: 87 pass.

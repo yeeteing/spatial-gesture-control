@@ -94,6 +94,7 @@ class Controller:
     last_pose: Pose = Pose.NONE
     box: Optional[Tuple[float, float, float, float]] = None     # absolute mode area, set at activation
     tip_offset: Optional[np.ndarray] = None
+    tip_hold_until: float = -1e9                                # fingers reopening: hold the offset
     vmin: float = 0.0
     vmax: float = 0.0
     cursor_hist: Deque[Tuple[float, float, float]] = field(default_factory=lambda: deque(maxlen=60))
@@ -468,7 +469,7 @@ class Controller:
         the frame to reach a screen edge, and the cursor sits where the hand is."""
         c = self.cfg.control
         bx0, by0, bx1, by1 = self.box if self.box is not None else self._distance_box(h)
-        px, py = self._pointer(h)
+        px, py = self._pointer(h, t)
         u = (px - bx0) / max(bx1 - bx0, 1e-6)
         v = (py - by0) / max(by1 - by0, 1e-6)
         entering = self.last_palm is None
@@ -635,7 +636,7 @@ class Controller:
         self.cursor = at
         return [Action("move", *at, note="hand lowered")]
 
-    def _pointer(self, h) -> Tuple[float, float]:
+    def _pointer(self, h, t: float = 1e9) -> Tuple[float, float]:
         """The point that drives the absolute cursor.
 
         "fingertip": the index fingertip, followed through the palm plus the fingertip
@@ -646,11 +647,19 @@ class Controller:
         if self.cfg.control.cursor_point != "fingertip":
             return float(palm[0]), float(palm[1])
         tip = getattr(h, "index_tip", None)
-        # Learn the offset only while the finger is clearly away from the thumb, so a
-        # closing pinch does not drag the cursor along.
-        if h.pose == Pose.POINT and tip is not None and h.features.pinch_index >= self.cfg.control.tip_learn_min_ratio:
+        # Learn the offset only while the finger is away from the thumb, so a closing pinch
+        # does not drag the cursor along. Live test 8 (phase2h): at 0.7 the thumb resting
+        # near the index (a quarter of pointing frames) froze the finger's direction, 127 px
+        # off where it pointed; the closing hold and click lookback cover the pinch itself.
+        # Reopening after a pinch the index lifts away from the thumb: the offset holds for
+        # tip_reopen_s after the release (unless the fingers are already fully apart), or the
+        # cursor moved after every click.
+        r = float(h.features.pinch_index)
+        reopening = t < self.tip_hold_until and r < self.cfg.control.tip_relearn_ratio
+        least = 99.0 if reopening else self.cfg.control.tip_learn_min_ratio
+        if h.pose == Pose.POINT and tip is not None and r >= least:
             off = np.asarray(tip, dtype=float) - palm
-            self.tip_offset = off if self.tip_offset is None else 0.7 * self.tip_offset + 0.3 * off
+            self.tip_offset = off if self.tip_offset is None else 0.5 * self.tip_offset + 0.5 * off
         if self.tip_offset is None:
             return float(palm[0]), float(palm[1])
         p = palm + self.tip_offset
@@ -722,6 +731,7 @@ class Controller:
 
     def _end_pinch(self, t: float) -> List[Action]:
         p, self.pinch = self.pinch, None
+        self.tip_hold_until = t + self.cfg.control.tip_reopen_s
         if p is None or not p.valid:
             return []
         if p.grabbed:
