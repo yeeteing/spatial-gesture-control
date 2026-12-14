@@ -36,12 +36,30 @@ def test_wide_row_snaps_vertically_only():
 
 
 def test_moves_to_neighbour_target_when_clearly_inside_it():
-    right = (170.0, 100.0, 64.0, 64.0)
+    right = (240.0, 100.0, 64.0, 64.0)                     # 76 pt apart: not crowded
     s = Snapper()
     s.set_targets([ICON, right])
-    assert s.apply(150, 132) == (132, 132)
-    assert s.apply(180, 132) == (202, 132)                # inside the neighbour: switch
+    assert s.apply(170, 132) == (132, 132)
+    assert s.apply(245, 132) == (272, 132)                # inside the neighbour: switch
     assert s.current == right
+
+
+def test_crowded_targets_only_highlight():
+    """Live test 9: among close targets the cursor hopped from center to center and felt
+    stuck. With two or more separate targets in reach it moves freely."""
+    right = (170.0, 100.0, 64.0, 64.0)                     # 6 pt gap
+    s = Snapper()
+    s.set_targets([ICON, right])
+    assert s.apply(150, 140) == (150, 140) and s.current == ICON
+    assert s.apply(168, 140) == (168, 140) and s.current is None
+    assert s.apply(180, 140) == (180, 140) and s.current == right
+
+
+def test_an_icon_inside_its_cell_is_one_target():
+    cell = (96.0, 96.0, 72.0, 72.0)                        # contains ICON
+    s = Snapper()
+    s.set_targets([ICON, cell])
+    assert s.apply(80, 132) == (132, 132)                 # still snaps
 
 
 def test_controller_clicks_the_snapped_target():
@@ -75,3 +93,13 @@ def test_follows_a_target_that_grows_like_a_magnified_dock_icon():
     grown = (92.0, 84.0, 80.0, 80.0)
     s.set_targets([grown])
     assert s.apply(132, 132) == (132.0, 124.0) and s.current == grown
+
+
+def test_menu_bar_items_count_as_crowded_from_their_middle():
+    """Live test 10: in the menu bar the cursor still hopped from item to item. From the
+    middle of a 60 pt item its neighbours are 30 pt away: crowded, so no pull."""
+    items = [(x, 0.0, 60.0, 24.0) for x in (100.0, 160.0, 220.0)]
+    s = Snapper()
+    s.set_targets(items)
+    assert s.apply(190, 14) == (190, 14) and s.current == items[1]
+    assert s.apply(205, 14) == (205, 14) and s.current == items[1]

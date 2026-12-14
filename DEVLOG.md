@@ -459,3 +459,25 @@ User approved: feature branches stay off main until tried, but the Dock app only
   bash is reading it; Control + C stops gesture control without killing the launcher.
 * launch_test.command and a second app, "Spatial Gesture Control (test)".
 Checked with a simulated GitHub remote here: test branch run, back to main, main run.
+
+## 2026-12-14 Live test 9: snapping feels stuck among many targets
+"Where there are a lot of possible clicks to snap to, it gets laggy: it sticks to one
+clickable item, then another." The snapper pulls the cursor onto the center of any target
+within 28 points and holds it until 44 points away, so among close targets the cursor
+hopped from center to center. (Recordings hold no screen targets, so this cannot be
+replayed; checked with tests.)
+* New snap_crowd 2: with two or more separate targets in reach (nested frames, like an
+  icon in its cell, count once) the cursor moves freely and the target under it is only
+  highlighted. A lone target still pulls as before.
+Tests: 87 pass.
+
+## 2026-12-14 Live test 10: snapping still stuck in the menu bar
+Recording phase2j (59 to 70 s, along the macOS and Chrome menu bars). The crowd rule
+never applied there: the lookup sampled only 26 pt around the cursor, so from the
+middle of a 40 to 80 pt wide menu item it never saw the neighbours, and it counted
+targets within the 28 pt snap radius, where neighbours 30 pt away did not count.
+* The lookup samples two rings, 20 and 48 pt, left, right, up and down (9 points, as
+  before).
+* Targets count as crowded within the release distance (44 pt), not the snap radius.
+Not replayable (recordings hold no screen targets); a menu bar test covers it.
+Tests: 88 pass.
