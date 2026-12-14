@@ -105,6 +105,7 @@ class ControlConfig:
     activate_max_speed: float = 0.15    # palm speed, frame widths per second
     lower_hand: str = "pause"               # pause: lowering pauses, raising resumes | off: turns off
     deactivate_after_s: float = 1.5
+    pause_grace_s: float = 0.6          # pause mode: no raised hand this long before pausing
     lowered_y: float = 0.92             # a palm below this image height counts as lowered
     gain_min: float = 1.2               # screen widths per frame width of hand motion, slow
     gain_max: float = 3.5               # ... fast

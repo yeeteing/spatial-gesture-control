@@ -212,7 +212,7 @@ class Controller:
             acts += self._restore_on_exit(t)
         elif self.exit_done and hand.pose == Pose.POINT:
             self.exit_done = False
-        if hand is not None:
+        if hand is not None and self.state == State.ACTIVE and self.lowered_since is None:
             self.hand_seen = (t, float(hand.features.pinch_index))
             acts += self._update_hand(hand, t)
         else:
@@ -262,6 +262,11 @@ class Controller:
             # lowering the hand only pauses it, and raising it resumes at once, with the
             # cursor placed where the finger points. The palm hold cost about 30 s in
             # four minutes of testing.
+            # Live test 7 (phase2g): pointing straight at the camera loses the hand for 0.1
+            # to 0.5 s at a time, which flickered "Paused" and restarted the cursor each
+            # time. Short gaps are bridged: control holds still until pause_grace_s passes.
+            if self.state == State.ACTIVE and t - self.lowered_since < c.pause_grace_s:
+                return []
             self.state = State.PAUSED
             return self._release_all()
         if t - self.lowered_since >= c.deactivate_after_s:

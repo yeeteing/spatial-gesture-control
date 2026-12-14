@@ -459,3 +459,13 @@ User approved: feature branches stay off main until tried, but the Dock app only
   bash is reading it; Control + C stops gesture control without killing the launcher.
 * launch_test.command and a second app, "Spatial Gesture Control (test)".
 Checked with a simulated GitHub remote here: test branch run, back to main, main run.
+
+## 2026-12-14 Live test 7: Paused flickers while pointing
+Recording phase2g (live test 7 and 7.1). Pointing straight at the camera loses the hand
+for 0.1 to 1.5 s at a time (16 gaps in 70 s; 10 of them 0.5 s or shorter). Each gap set
+Paused at once, let go of a held drag and restarted the cursor.
+* New pause_grace_s 0.6: with no raised hand, control holds still for this long before
+  pausing; a hand back within it carries on (a held drag stays held).
+* A lowered or paused hand no longer runs the cursor logic at all.
+Replay phase2g: 34 pauses down to 8 (the rest are gaps of 0.8 s or more). phase2b to
+phase2f clicks unchanged, phase2e double clicks 4 to 5. Tests: 86 pass.
