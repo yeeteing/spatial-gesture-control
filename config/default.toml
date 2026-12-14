@@ -75,6 +75,8 @@ cursor_min_cutoff = 0.7        # absolute: extra smoothing; lower = steadier but
 cursor_beta = 8.0              # absolute: higher = less lag when moving fast
 absolute_deadzone_px = 1.5     # absolute: ignore cursor changes smaller than this
 pinch_debounce_frames = 2      # frames a pinch (or its release) must last; 3 merged double pinches at 15 fps
+release_min_s = 0.06           # an opening must last this long to end a pinch: at 30 fps one or two
+                               # noisy frames split a single pinch into two (live test 6)
 release_rise = 0.15            # a pinch is released when thumb and index open this much from their
                                # closest point in that pinch (follows your own pinch style)
 press_drop = 0.12              # during a double/triple pinch, closing again this much is the next pinch
