@@ -459,3 +459,8 @@ User approved: feature branches stay off main until tried, but the Dock app only
   bash is reading it; Control + C stops gesture control without killing the launcher.
 * launch_test.command and a second app, "Spatial Gesture Control (test)".
 Checked with a simulated GitHub remote here: test branch run, back to main, main run.
+
+## 2026-12-14 Snapping off for now
+User decision after live test 11: "it snaps between buttons... can we make it smoother and
+maybe no snap for now?" snap true to false by default; `snap = true` turns it back on.
+Tests: 85 pass.
