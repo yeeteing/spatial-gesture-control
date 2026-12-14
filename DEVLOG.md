@@ -459,3 +459,14 @@ User approved: feature branches stay off main until tried, but the Dock app only
   bash is reading it; Control + C stops gesture control without killing the launcher.
 * launch_test.command and a second app, "Spatial Gesture Control (test)".
 Checked with a simulated GitHub remote here: test branch run, back to main, main run.
+
+## 2026-12-14 Live test 11: the cursor dives down before a click
+Recording phase2k. "Clicks: the cursor moves downward." At 36 s the index swung from
+pointing up to pointing down onto the thumb in 0.1 s; the closing hold waits for the ratio
+to fall under 0.6, so the cursor dove 180 px first (the click itself still landed where
+it pointed).
+* New approach_fast_drop 0.15 within approach_fast_s 0.1: a fast fall holds the cursor at
+  once, from any height.
+Replay (round 11 code): largest dive before a click phase2k 214 to 157 px, phase2j 169 to
+125, phase2i 340 to 249; pointing frames held 7 to 9% (phase2k). phase2b to phase2f
+clicks unchanged. Tests: 86 pass.

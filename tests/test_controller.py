@@ -492,3 +492,15 @@ def test_lowering_the_hand_pauses_and_raising_it_resumes_at_the_finger():
     s.run(0.5, lambda i, n: _box_hand(s, 0.8, 0.6))                      # raised, pointing
     assert s.c.state == State.ACTIVE
     assert abs(s.c.cursor[0] - 800) < 40 and abs(s.c.cursor[1] - 600) < 40
+
+
+def test_cursor_holds_when_the_index_swings_fast_onto_the_thumb():
+    """Live test 11 (phase2k, 36 s): the index swung down onto the thumb in 0.1 s, the ratio
+    still above 0.6, and the cursor dove 180 px before the pinch."""
+    s = Script().activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5, pinch=1.1))
+    at = s.c.cursor
+    # Ratio 1.1 to 0.7 in 0.1 s while the pointer slides 0.1 of the screen down.
+    s.run(0.1, lambda i, n: _box_hand(s, 0.5, 0.5 + 0.1 * i / (n - 1), pinch=1.1 - 0.4 * i / (n - 1)))
+    assert np.hypot(s.c.cursor[0] - at[0], s.c.cursor[1] - at[1]) < 50
