@@ -525,3 +525,11 @@ selecting text (a drag) felt slow.
 * precision_min_gain 0.6 to 0.8: a slow 100 px hand movement now moves the cursor about
   75 px instead of about 50.
 * While dragging, the precision slowdown is off (gain 1): the selection follows the finger.
+
+## 2026-12-14 Round 12 replay: fast holds that are not pinches
+Combined with the precision cursor, the fast fall hold fired 18 times in phase2k and only
+5 were pinches. Each hold was treated like a click, so the cursor then caught up slowly and
+trailed the finger (median 48 to 68 px).
+* After a hold from a fast fall alone, the cursor follows the finger again at once.
+Replay phase2k: cursor to fingertip median 68 to 36 px; dive before clicks p90 103 to 83 px
+(phase2j 147 to 119 px) compared with no fast hold. Tests: 92 pass.

@@ -494,6 +494,18 @@ def test_lowering_the_hand_pauses_and_raising_it_resumes_at_the_finger():
     assert abs(s.c.cursor[0] - 800) < 40 and abs(s.c.cursor[1] - 600) < 40
 
 
+def test_a_fast_finger_twitch_without_a_pinch_does_not_leave_the_cursor_behind():
+    """Round 12 replay (phase2k): 13 of 18 fast falls were no pinch. After one the cursor
+    follows the finger again instead of trailing it by the held distance."""
+    s = Script().activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5, pinch=1.1))
+    s.run(0.07, lambda i, n: _box_hand(s, 0.5, 0.5 + 0.06 * i / (n - 1), pinch=1.1 - 0.4 * i / (n - 1)))
+    s.run(0.6, lambda i, n: _box_hand(s, 0.5, 0.56 + 0.04 * i / (n - 1), pinch=1.1))
+    s.run(0.3, lambda i, n: _box_hand(s, 0.5, 0.6, pinch=1.1))
+    assert abs(s.c.cursor[1] - 600) < 30
+
+
 def test_cursor_holds_when_the_index_swings_fast_onto_the_thumb():
     """Live test 11 (phase2k, 36 s): the index swung down onto the thumb in 0.1 s, the ratio
     still above 0.6, and the cursor dove 180 px before the pinch."""
