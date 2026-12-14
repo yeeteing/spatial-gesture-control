@@ -463,3 +463,17 @@ def test_lowering_the_hand_puts_the_cursor_back():
     s.run(0.3, lambda i, n: _box_hand(s, 0.5, 0.3 + 0.9 * i / (n - 1)))   # drops fast
     s.run(0.3, lambda i, n: None)                                          # out of view
     assert np.hypot(s.c.cursor[0] - at[0], s.c.cursor[1] - at[1]) < 30
+
+
+def test_held_double_click_goes_out_before_a_new_unrelated_click():
+    s = Script().activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.3, 0.3))
+    for _ in range(2):                                            # double pinch at one spot
+        s.run(0.15, lambda i, n: _box_hand(s, 0.3, 0.3, Pose.PINCH, 0.15))
+        s.run(0.25, lambda i, n: _box_hand(s, 0.3, 0.3))
+    s.run(0.6, lambda i, n: _box_hand(s, 0.7, 0.7))               # moves far away quickly
+    s.run(0.15, lambda i, n: _box_hand(s, 0.7, 0.7, Pose.PINCH, 0.15))
+    s.run(0.25, lambda i, n: _box_hand(s, 0.7, 0.7))
+    clicks = [(a.count, a.x < 500) for a in s.actions if a.kind == "click"]
+    assert clicks == [(1, True), (2, True), (1, False)]
