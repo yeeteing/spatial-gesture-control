@@ -395,3 +395,18 @@ def test_glow_hidden_when_inactive_or_no_hand():
     s.activate()
     s.run(0.5, lambda i, n: None)
     assert s.c.glow(s.t).state == "hidden"
+
+
+def test_two_frame_noise_spike_does_not_split_a_pinch_at_30_fps():
+    """Live test 6 (phase2f, 187 s): the ratio jumped 0.10, 0.37, 0.33, 0.10 inside one
+    pinch; the 2 frame spike ended it and the rest counted as a second pinch."""
+    s = Script().activate()
+    dt = 1 / 30
+    def frames(rs, pose):
+        for r in rs:
+            s.actions += s.c.update([hand(pose, pinch=r)], s.t)
+            s.t += dt
+    frames([0.8] * 15, Pose.POINT)
+    frames([0.12] * 6 + [0.37, 0.33] + [0.11] * 6, Pose.PINCH)
+    frames([0.8] * 40, Pose.POINT)
+    assert s.kinds() == ["click"]

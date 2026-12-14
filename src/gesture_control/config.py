@@ -92,6 +92,7 @@ class ControlConfig:
     cursor_beta: float = 8.0
     absolute_deadzone_px: float = 1.5
     pinch_debounce_frames: int = 2
+    release_min_s: float = 0.06              # a pinch release must last this long (noise spikes)
     release_rise: float = 0.15          # pinch released when the fingers open this much from their closest
     press_drop: float = 0.12            # within a multi pinch: closing this much again is the next press
     click_lookback_s: float = 0.3       # a click lands where the cursor was this long before the press

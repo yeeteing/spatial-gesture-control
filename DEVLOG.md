@@ -384,3 +384,12 @@ force added against the ignore rule; revisit past about 100 MB.
   .jsonl.gz. scripts/push_recording.sh compresses, commits only that file, and pushes.
 * Replays of phase2d.jsonl.gz and phase2e.jsonl.gz give the same actions as before.
 Tests: 77 pass.
+
+## 2026-12-14 Live test 6 (phase2f.jsonl.gz, 30 fps): pinch flicker
+User: not sure the right clicks were intended. Replay: at 30 fps one or two noisy frames
+(ratio 0.10, 0.37, 0.33, 0.10) ended a pinch, so one pinch counted as two and a double
+pinch became a triple (right click).
+* New release_min_s 0.06: an opening must last that long (3 frames at 30 fps, still 2 at
+  15 fps) before the pinch ends.
+* Replays: phase2f right clicks 4 to 1, clicks 19 to 18; phase2b to phase2e unchanged.
+Tests: 78 pass.

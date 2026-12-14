@@ -96,6 +96,7 @@ class Controller:
     drag_distance: float = 0.0
     fast_pinch: bool = False
     flip_run: int = 0
+    flip_since: float = 0.0
     chain: int = 0                                              # pinches in the current multi pinch
     chain_at: Optional[Tuple[float, float, float]] = None       # t, x, y of the last release
     pending: Optional[Tuple[float, float, float]] = None        # double click held for a possible third pinch
@@ -298,8 +299,13 @@ class Controller:
         if want == self.fast_pinch:
             self.flip_run = 0
         else:
+            if self.flip_run == 0:
+                self.flip_since = t
             self.flip_run += 1
-            if self.flip_run >= c.pinch_debounce_frames:
+            # A release must also last release_min_s: at 30 fps a 2 frame spike of the
+            # ratio (0.10, 0.37, 0.33, 0.10) split one pinch into two (live test 6).
+            held = not self.fast_pinch or t - self.flip_since >= c.release_min_s
+            if self.flip_run >= c.pinch_debounce_frames and held:
                 self.fast_pinch, self.flip_run = want, 0
                 self.vmin = self.vmax = r
         return self.fast_pinch
