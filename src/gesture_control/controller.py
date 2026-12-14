@@ -99,6 +99,9 @@ class Controller:
     cursor_hist: Deque[Tuple[float, float, float]] = field(default_factory=lambda: deque(maxlen=60))
     palm_hist: Deque[Tuple[float, float]] = field(default_factory=lambda: deque(maxlen=60))   # t, palm y
     point_since: float = -1e9                                   # pointing (re)started: lookbacks stop here
+    prec: Optional[np.ndarray] = None                           # precision cursor (screen px)
+    prec_a: Optional[np.ndarray] = None                         # finger target last frame
+    prec_t: float = 0.0
     exit_done: bool = False                                     # cursor already restored for this hand drop
     drag_distance: float = 0.0
     fast_pinch: bool = False
@@ -444,16 +447,58 @@ class Controller:
         px, py = self._pointer(h)
         u = (px - bx0) / max(bx1 - bx0, 1e-6)
         v = (py - by0) / max(by1 - by0, 1e-6)
-        if self.last_palm is None:          # (re)entering: no lag from old positions
+        entering = self.last_palm is None
+        if entering:                        # (re)entering: no lag from old positions
             self.cursor_filter.reset()
             self.point_since = t
-        f = self.cursor_filter(np.clip([u, v], 0.0, 1.0), t)
-        fx, fy = float(f[0]) * (self.screen[0] - 1), float(f[1]) * (self.screen[1] - 1)
+        precise = c.precision_min_gain < 1.0
+        uv = np.array([u, v]) if precise else np.clip([u, v], 0.0, 1.0)
+        f = self.cursor_filter(uv, t)
+        size = np.array([self.screen[0] - 1, self.screen[1] - 1])
+        a = np.asarray(f, dtype=float) * size          # where the finger points, in screen px
         self.last_palm = np.asarray(h.palm, dtype=float)
+        if precise:
+            new = self._precision(a, t, entering, size)
+        else:
+            new = a
+        fx, fy = float(new[0]), float(new[1])
         ref = self.raw_cursor if self.snapper is not None and self.raw_cursor is not None else self.cursor
         if np.hypot(fx - ref[0], fy - ref[1]) < c.absolute_deadzone_px:
             return None
         return fx, fy
+
+    def _precision(self, a: np.ndarray, t: float, entering: bool, size: np.ndarray) -> np.ndarray:
+        """Precision when slow (experiment after live test 6, "the cursor moves too fast").
+
+        Like a Mac trackpad: slow hand movement moves the cursor less (precision_min_gain),
+        fast movement moves it fully, so fine aiming and reaching the screen edges both
+        work. The cursor then sits a little off the finger (at most precision_max_gap);
+        faster movement closes that gap (precision_realign of the movement), so it
+        re-aligns without ever moving on its own. On (re)entering it starts exactly under
+        the finger.
+        """
+        c = self.cfg.control
+        aim = np.clip(a, 0.0, size)
+        if entering or self.prec is None or self.prec_a is None:
+            self.prec, self.prec_a, self.prec_t = aim.copy(), a.copy(), t
+            return aim
+        d = a - self.prec_a
+        dt = max(t - self.prec_t, 1e-3)
+        self.prec_a, self.prec_t = a.copy(), t
+        speed = float(np.hypot(*d)) / max(size[0], 1.0) / dt            # screen widths per second
+        k = np.clip((speed - c.precision_slow) / max(c.precision_fast - c.precision_slow, 1e-6), 0.0, 1.0)
+        gain = c.precision_min_gain + (1.0 - c.precision_min_gain) * k
+        p = self.prec + gain * d
+        gap = aim - p
+        g = float(np.hypot(*gap))
+        if g > 1e-6:
+            # Re-align only with faster movement (k), so slow aiming keeps its precision,
+            # and never let the cursor fall more than precision_max_gap behind the finger.
+            step = c.precision_realign * k * float(np.hypot(*d))
+            step = max(step, g - c.precision_max_gap)
+            p = p + gap * min(1.0, step / g)
+        self.prec = np.clip(p, 0.0, size)
+        return self.prec
 
     def _cursor_before(self, t: float, not_before: float = -1e9) -> Tuple[float, float]:
         """Cursor position at time t, using only history after not_before. (History entries

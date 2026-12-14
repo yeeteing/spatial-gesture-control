@@ -459,3 +459,16 @@ User approved: feature branches stay off main until tried, but the Dock app only
   bash is reading it; Control + C stops gesture control without killing the launcher.
 * launch_test.command and a second app, "Spatial Gesture Control (test)".
 Checked with a simulated GitHub remote here: test branch run, back to main, main run.
+
+## 2026-12-14 Experiment: precision when slow
+User (live test 6): the cursor moves too fast with the pointing finger; text and small
+targets are hard. Chosen to try: like a trackpad, slow movement moves the cursor less.
+* precision_min_gain 0.4 up to precision_slow 0.3 screen widths per second, rising to full
+  speed at precision_fast 1.2. Faster movement closes the gap to the finger
+  (precision_realign 0.5); the gap never exceeds precision_max_gap 120 px. The cursor never
+  moves on its own, and starts exactly under the finger when pointing (re)starts.
+* A first version re-aligned during slow movement too, which undid most of the effect
+  (median movement 4.8 to 4.2 px per frame); re-aligning only when fast gives 4.8 to 2.2.
+* Replay phase2f: median cursor movement while pointing 4.8 to 2.2 px per frame, p90 25.8
+  to 17.1; gap to the finger median 47 px. Clicks unchanged.
+Experiment: on its branch until tried in live test 7. Tests: 88 pass.

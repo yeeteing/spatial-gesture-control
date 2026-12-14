@@ -248,7 +248,7 @@ def test_absolute_cursor_is_steady_when_hand_jitters():
 
 
 def test_box_placed_at_activation_without_cursor_jump():
-    s = Script(cursor_box="activation", cursor_point="palm")
+    s = Script(cursor_box="activation", cursor_point="palm", precision_min_gain=1.0)
     s.run(1.0, lambda i, n: hand(Pose.OPEN_PALM, x=0.65, y=0.6))
     assert s.c.state == State.ACTIVE
     x0, y0, x1, y1 = s.c.box
@@ -492,3 +492,32 @@ def test_lowering_the_hand_pauses_and_raising_it_resumes_at_the_finger():
     s.run(0.5, lambda i, n: _box_hand(s, 0.8, 0.6))                      # raised, pointing
     assert s.c.state == State.ACTIVE
     assert abs(s.c.cursor[0] - 800) < 40 and abs(s.c.cursor[1] - 600) < 40
+
+
+# ---- precision when slow (experiment after live test 6) --------------------------------
+def test_slow_movement_moves_the_cursor_less_than_the_finger():
+    s = Script().activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5))
+    x0 = s.c.cursor[0]
+    s.run(1.0, lambda i, n: _box_hand(s, 0.5 + 0.1 * i / (n - 1), 0.5))   # 100 px in 1 s: slow
+    assert 25 < s.c.cursor[0] - x0 < 70
+
+
+def test_fast_movement_reaches_the_screen_edge():
+    s = Script().activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5))
+    s.run(0.25, lambda i, n: _box_hand(s, 0.5 + 0.55 * i / (n - 1), 0.5))  # quick flick right
+    s.run(0.3, lambda i, n: _box_hand(s, 1.05, 0.5))
+    assert s.c.cursor[0] > 990
+
+
+def test_precision_cursor_starts_under_the_finger_after_lowering():
+    s = Script().activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5))
+    s.run(1.5, lambda i, n: _box_hand(s, 0.5 + 0.1 * i / (n - 1), 0.5))   # slow: cursor lags
+    s.run(0.5, lambda i, n: None)
+    s.run(0.4, lambda i, n: _box_hand(s, 0.3, 0.7))
+    assert abs(s.c.cursor[0] - 300) < 15 and abs(s.c.cursor[1] - 700) < 15
