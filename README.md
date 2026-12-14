@@ -48,7 +48,7 @@ You can also double click `launch.command` in Finder.
 | Point with the index finger | the cursor goes where your fingertip is in the camera view (view edges = screen edges) |
 | Quick pinch (thumb and index tips) and release | click |
 | Two pinches (up to 1 s apart) | double click |
-| Pinch, move the hand, release | drag and drop (a pinch held still is always a click) |
+| Pinch, rest a moment (0.2 s), move the hand, release | drag and drop (a pinch held still is always a click; moving straight away, such as dropping the hand, stays a click) |
 | Three pinches (up to 1 s apart) | secondary click |
 | Lower both hands for 1.5 s | deactivate |
 | Hold Control + Option + Command, or `x` in the window | emergency stop (again to resume) |

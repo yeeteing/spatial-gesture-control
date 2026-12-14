@@ -59,6 +59,9 @@ class _Pinch:
     double: bool = False         # chained to the previous pinch (double or triple pinch)
     palm0: Optional[np.ndarray] = None   # palm at the press, to detect a drag
     at: Optional[Tuple[float, float]] = None   # cursor at the press: clicks and drags start here
+    anchor: Optional[np.ndarray] = None   # palm where the hand last rested while pinched
+    anchor_t: float = 0.0
+    held: bool = False                    # the pinch rested still for drag_hold_s: may drag
 
 
 @dataclass
@@ -338,7 +341,8 @@ class Controller:
                 self.cursor = at
                 acts.append(Action("move", *at))
             self.pinch = _Pinch(t, chained or self._closed_quickly(t), double=chained,
-                                palm0=np.asarray(h.palm, dtype=float), at=at)
+                                palm0=np.asarray(h.palm, dtype=float), at=at,
+                                anchor=np.asarray(h.palm, dtype=float), anchor_t=t)
             self.drag_distance = 0.0
             self.freeze_until = t + c.click_freeze_s
             if self.pinch.valid and pose == Pose.PINCH_TWO:
@@ -352,7 +356,16 @@ class Controller:
 
         p = self.pinch
         if p and p.valid and not p.grabbed and pose == Pose.PINCH:
-            self.drag_distance = float(np.hypot(*(np.asarray(h.palm) - p.palm0)))
+            palm = np.asarray(h.palm, dtype=float)
+            if not p.held:
+                # A drag starts from a pinch that rested still for a moment (drag_hold_s).
+                # Live test 6: all three drags were the hand dropping while pinched, moving
+                # from the press on; a deliberate drag grabs, then moves.
+                if np.hypot(*(palm - p.anchor)) > c.drag_still_travel:
+                    p.anchor, p.anchor_t = palm, t
+                elif t - p.anchor_t >= c.drag_hold_s:
+                    p.held = True
+            self.drag_distance = float(np.hypot(*(palm - p.anchor))) if p.held else 0.0
             if c.grab_mode == "move":
                 # Like a mouse: a pinch held still is a click however long it lasts; moving
                 # the hand while pinching drags. (Second to fourth live tests: the user held

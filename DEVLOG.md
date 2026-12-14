@@ -393,3 +393,13 @@ pinch became a triple (right click).
   15 fps) before the pinch ends.
 * Replays: phase2f right clicks 4 to 1, clicks 19 to 18; phase2b to phase2e unchanged.
 Tests: 78 pass.
+
+## 2026-12-14 Live test 6: accidental drags
+User: the drags were not intended. Replay of phase2f: all three started while the hand
+was dropping with the fingers still together, moving from the press on.
+* New drag_hold_s 0.2 and drag_still_travel 0.02: a drag can start only after the pinch has
+  rested still that long; travel is measured from where it rested. A pinch that moves
+  straight away stays a click.
+* Replay phase2f: drags 3 to 1 (the one left started from a fist, low in the frame), clicks
+  18 to 20, double clicks 3 to 4. phase2b to phase2e unchanged.
+Tests: 79 pass.
