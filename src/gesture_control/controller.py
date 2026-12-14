@@ -102,6 +102,8 @@ class Controller:
     prec: Optional[np.ndarray] = None                           # precision cursor (screen px)
     prec_a: Optional[np.ndarray] = None                         # finger target last frame
     prec_t: float = 0.0
+    palm_len: Optional[float] = None                            # smoothed apparent palm length
+    pause_reason: str = ""                                      # why control is paused ("too close")
     exit_done: bool = False                                     # cursor already restored for this hand drop
     drag_distance: float = 0.0
     fast_pinch: bool = False
@@ -215,11 +217,11 @@ class Controller:
             acts += self._restore_on_exit(t)
         elif self.exit_done and hand.pose == Pose.POINT:
             self.exit_done = False
-        if hand is not None:
+        if hand is not None and self.state == State.ACTIVE:
             self.hand_seen = (t, float(hand.features.pinch_index))
             acts += self._update_hand(hand, t)
         else:
-            self.last_palm = None
+            self.last_palm = None             # paused (lowered or too close): no control
         acts += self._flush_pending(t)
         names = {"click": "click", "right_click": "right click", "down": "grab", "up": "drop"}
         for a in acts:
@@ -253,6 +255,9 @@ class Controller:
     def _update_presence(self, hands: Sequence, t: float) -> List[Action]:
         c = self.cfg.control
         raised = [h for h in hands if h.palm[1] < c.lowered_y]
+        near = [h for h in raised if self._too_close(h)]
+        self.pause_reason = "too close" if raised and len(near) == len(raised) else ""
+        raised = [h for h in raised if h not in near]
         if raised:
             self.lowered_since = None
             if self.state in (State.DEACTIVATING, State.PAUSED):
@@ -443,7 +448,7 @@ class Controller:
         """Map a box in the camera view to the whole screen, so the hand never has to leave
         the frame to reach a screen edge, and the cursor sits where the hand is."""
         c = self.cfg.control
-        bx0, by0, bx1, by1 = self.box if self.box is not None else c.box
+        bx0, by0, bx1, by1 = self.box if self.box is not None else self._distance_box(h)
         px, py = self._pointer(h)
         u = (px - bx0) / max(bx1 - bx0, 1e-6)
         v = (py - by0) / max(by1 - by0, 1e-6)
@@ -499,6 +504,38 @@ class Controller:
             p = p + gap * min(1.0, step / g)
         self.prec = np.clip(p, 0.0, size)
         return self.prec
+
+    def _apparent_palm(self, h) -> Optional[float]:
+        raw = getattr(h, "raw", None)
+        if raw is None or getattr(raw, "world", None) is None or tuple(raw.image_size) == (1, 1):
+            return None
+        from .features import apparent_palm_length
+        return apparent_palm_length(raw.landmarks, raw.world, raw.image_size)
+
+    def _too_close(self, h) -> bool:
+        c = self.cfg.control
+        if c.too_close_palm <= 0:
+            return False
+        length = self._apparent_palm(h)
+        return length is not None and length >= c.too_close_palm
+
+    def _distance_box(self, h) -> Tuple[float, float, float, float]:
+        """Distance based speed (experiment after live test 6, the user's idea): the camera
+        area mapped to the screen scales with how big the hand looks, so the same arm
+        movement crosses the screen at any distance. Further away the hand looks smaller,
+        the area shrinks, and the cursor moves more per image distance. At a MacBook the
+        area already fills the view, so it cannot grow (closer is not slower there); very
+        close, control pauses instead (too_close_palm)."""
+        c = self.cfg.control
+        x0, y0, x1, y1 = c.box
+        length = self._apparent_palm(h)
+        if c.distance_ref_palm <= 0 or length is None:
+            return x0, y0, x1, y1
+        self.palm_len = length if self.palm_len is None else 0.9 * self.palm_len + 0.1 * length
+        k = float(np.clip(self.palm_len / c.distance_ref_palm, c.distance_min_scale, 1.0))
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        hw, hh = (x1 - x0) / 2 * k, (y1 - y0) / 2 * k
+        return cx - hw, cy - hh, cx + hw, cy + hh
 
     def _cursor_before(self, t: float, not_before: float = -1e9) -> Tuple[float, float]:
         """Cursor position at time t, using only history after not_before. (History entries

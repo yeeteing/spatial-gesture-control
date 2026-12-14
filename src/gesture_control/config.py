@@ -101,6 +101,9 @@ class ControlConfig:
     precision_fast: float = 1.2             # full speed from this hand speed up
     precision_realign: float = 0.5          # moving fast: close this share of the movement of the gap
     precision_max_gap: float = 120.0        # px: the cursor never lags the finger by more than this
+    distance_ref_palm: float = 0.17         # apparent palm length (image widths) the box is made for (0 = off)
+    distance_min_scale: float = 0.35        # far away the box shrinks to at most this share
+    too_close_palm: float = 0.30            # hand looks this big or bigger: too close, control pauses (0 = off)
     approach_drop: float = 0.12             # cursor holds while the pinch ratio falls this much (0 = off)
     approach_window_s: float = 0.4          # ... from its maximum within this time
     exit_drop: float = 0.1                  # hand dropped this much (frame heights) before leaving:

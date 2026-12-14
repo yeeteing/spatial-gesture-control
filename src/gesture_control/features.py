@@ -79,6 +79,16 @@ def image_distance_ratio(landmarks: np.ndarray, image_size, a: int, b: int,
     return d / max(scale * palm_size(world), 1e-6)
 
 
+def apparent_palm_length(landmarks: np.ndarray, world: np.ndarray, image_size) -> float:
+    """Palm length (wrist to middle knuckle) as it would appear facing the camera, as a share
+    of the image width: about 0.17 at a MacBook at arm's length, smaller further away.
+    Uses the least foreshortened palm segment, so tilting the hand does not change it."""
+    p = landmarks[:, :2] * np.asarray(image_size, dtype=float)
+    scale = max(float(np.linalg.norm(p[i] - p[j])) / max(float(np.linalg.norm(world[i] - world[j])), 1e-6)
+                for i, j in PALM_SEGMENTS)
+    return scale * palm_size(world) / max(float(image_size[0]), 1.0)
+
+
 def robust_pinch_ratio(hand: RawHand, a: int, b: int) -> float:
     """A real pinch is close both in the 3D estimate and in the image.
 
