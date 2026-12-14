@@ -500,3 +500,10 @@ always at its limit (precision off: 20 px).
   cursor 26 to 47 px (median) right after clicks.
 Replay phase2h: cursor to fingertip median 70 to 51 px; largest one frame step in the
 0.4 s after a click median 0 px. phase2b to phase2f clicks unchanged. Tests: 89 pass.
+
+## 2026-12-14 Live test 10: cursor trails along the menu bar
+Recording phase2j. Sweeping along the menu bar the cursor trailed the finger by about
+38 px, close to one menu item, which read as lag.
+* precision_max_gap 40 to 24 px.
+Replay phase2j: cursor to fingertip median 46 to 36 px; one frame steps after clicks
+unchanged; phase2b to phase2f clicks unchanged. Tests: 89 pass.

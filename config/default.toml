@@ -88,7 +88,7 @@ precision_slow = 0.3           # up to this hand speed, in screen widths per sec
 precision_fast = 1.2           # full speed from this hand speed on
 precision_realign = 0.5        # moving fast, the cursor closes this share of the movement of its
                                # gap to the finger, so it re-aligns without drifting on its own
-precision_max_gap = 40.0       # px: the cursor never lags the finger by more than this
+precision_max_gap = 24.0       # px: the cursor never lags the finger by more than this
 precision_catch_up = 0.3       # ... a bigger gap left by a click closes by this share of each movement
 approach_drop = 0.12           # the cursor holds still while thumb and index close this much from
 approach_window_s = 0.4        # their recent widest (live test 6: up to 234 px drift while pinching)
