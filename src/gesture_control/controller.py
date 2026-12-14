@@ -99,6 +99,10 @@ class Controller:
     cursor_hist: Deque[Tuple[float, float, float]] = field(default_factory=lambda: deque(maxlen=60))
     palm_hist: Deque[Tuple[float, float]] = field(default_factory=lambda: deque(maxlen=60))   # t, palm y
     point_since: float = -1e9                                   # pointing (re)started: lookbacks stop here
+    prec: Optional[np.ndarray] = None                           # precision cursor (screen px)
+    prec_a: Optional[np.ndarray] = None                         # finger target last frame
+    prec_t: float = 0.0
+    carry_on: bool = False                                      # cursor was held: carry on from it
     exit_done: bool = False                                     # cursor already restored for this hand drop
     drag_distance: float = 0.0
     fast_pinch: bool = False
@@ -217,6 +221,7 @@ class Controller:
             acts += self._update_hand(hand, t)
         else:
             self.last_palm = None
+            self.carry_on = False
         acts += self._flush_pending(t)
         names = {"click": "click", "right_click": "right click", "down": "grab", "up": "drop"}
         for a in acts:
@@ -242,6 +247,7 @@ class Controller:
             self.activate_since = self.activate_id = None
             self.lowered_since = None
             self.last_palm = None
+            self.carry_on = False
             self.pinch = None
             self.last_pose = Pose.OPEN_PALM
             return [Action("activate")]
@@ -289,6 +295,7 @@ class Controller:
         if acts:
             self.control_id = acts[0].track_id
             self.last_palm = None
+            self.carry_on = False
             self.pinch = None
             return acts[0]
         return None
@@ -415,10 +422,14 @@ class Controller:
             moving = pose == Pose.POINT or (p is not None and p.valid and t >= self.freeze_until)
         if not moving:
             self.last_palm = None
+            # After a pinch the cursor carries on from where it clicked; after any other
+            # pose (an open palm, a fist) pointing starts again under the finger.
+            self.carry_on = pose in (Pose.PINCH, Pose.PINCH_TWO) or (self.carry_on and pose == Pose.NONE)
             return acts
         if pose == Pose.POINT and self.exit_done:
             return acts                           # hand dropping: hold where it was restored
         if pose == Pose.POINT and self._closing(t):
+            self.carry_on = True
             return acts                           # fingers closing toward a pinch: hold still
         if c.cursor_mode == "absolute":
             new = self._absolute_target(h, t)
@@ -449,16 +460,69 @@ class Controller:
         px, py = self._pointer(h)
         u = (px - bx0) / max(bx1 - bx0, 1e-6)
         v = (py - by0) / max(by1 - by0, 1e-6)
-        if self.last_palm is None:          # (re)entering: no lag from old positions
+        entering = self.last_palm is None
+        if entering:                        # (re)entering: no lag from old positions
             self.cursor_filter.reset()
             self.point_since = t
-        f = self.cursor_filter(np.clip([u, v], 0.0, 1.0), t)
-        fx, fy = float(f[0]) * (self.screen[0] - 1), float(f[1]) * (self.screen[1] - 1)
+        precise = c.precision_min_gain < 1.0
+        resume = precise and self.carry_on and self.prec is not None
+        self.carry_on = False
+        if resume and not entering:         # held a moment: no catch up from the old target
+            self.cursor_filter.reset()
+        uv = np.array([u, v]) if precise else np.clip([u, v], 0.0, 1.0)
+        f = self.cursor_filter(uv, t)
+        size = np.array([self.screen[0] - 1, self.screen[1] - 1])
+        a = np.asarray(f, dtype=float) * size          # where the finger points, in screen px
         self.last_palm = np.asarray(h.palm, dtype=float)
+        if precise:
+            new = self._precision(a, t, entering, size, resume)
+        else:
+            new = a
+        fx, fy = float(new[0]), float(new[1])
         ref = self.raw_cursor if self.snapper is not None and self.raw_cursor is not None else self.cursor
         if np.hypot(fx - ref[0], fy - ref[1]) < c.absolute_deadzone_px:
             return None
         return fx, fy
+
+    def _precision(self, a: np.ndarray, t: float, entering: bool, size: np.ndarray,
+                   resume: bool = False) -> np.ndarray:
+        """Precision when slow (experiment after live test 6, "the cursor moves too fast").
+
+        Like a Mac trackpad: slow hand movement moves the cursor less (precision_min_gain),
+        fast movement moves it fully, so fine aiming and reaching the screen edges both
+        work. The cursor then sits a little off the finger (at most precision_max_gap);
+        faster movement closes that gap (precision_realign of the movement), so it
+        re-aligns without ever moving on its own. On (re)entering it starts exactly under
+        the finger.
+        """
+        c = self.cfg.control
+        aim = np.clip(a, 0.0, size)
+        if resume:
+            # Live test 7 (phase2g): after a click, or the hold while the fingers close, the
+            # cursor jumped to where the finger had moved meanwhile (93 px down after the
+            # click at 44.3 s). It carries on from where it is; the gap closes like any other.
+            self.prec, self.prec_a, self.prec_t = np.clip(np.asarray(self.cursor, dtype=float), 0.0, size), a.copy(), t
+            return self.prec
+        if entering or self.prec is None or self.prec_a is None:
+            self.prec, self.prec_a, self.prec_t = aim.copy(), a.copy(), t
+            return aim
+        d = a - self.prec_a
+        dt = max(t - self.prec_t, 1e-3)
+        self.prec_a, self.prec_t = a.copy(), t
+        speed = float(np.hypot(*d)) / max(size[0], 1.0) / dt            # screen widths per second
+        k = np.clip((speed - c.precision_slow) / max(c.precision_fast - c.precision_slow, 1e-6), 0.0, 1.0)
+        gain = c.precision_min_gain + (1.0 - c.precision_min_gain) * k
+        p = self.prec + gain * d
+        gap = aim - p
+        g = float(np.hypot(*gap))
+        if g > 1e-6:
+            # Re-align only with faster movement (k), so slow aiming keeps its precision,
+            # and never let the cursor fall more than precision_max_gap behind the finger.
+            step = c.precision_realign * k * float(np.hypot(*d))
+            step = max(step, g - c.precision_max_gap)
+            p = p + gap * min(1.0, step / g)
+        self.prec = np.clip(p, 0.0, size)
+        return self.prec
 
     def _cursor_before(self, t: float, not_before: float = -1e9) -> Tuple[float, float]:
         """Cursor position at time t, using only history after not_before. (History entries
@@ -579,8 +643,16 @@ class Controller:
             return False
         lt, lx, ly = self.chain_at
         c = self.cfg.control
-        return t - lt <= c.double_click_s and \
-            np.hypot(self.cursor[0] - lx, self.cursor[1] - ly) <= c.double_click_max_move_px
+        x, y = self._finger_point()
+        return t - lt <= c.double_click_s and np.hypot(x - lx, y - ly) <= c.double_click_max_move_px
+
+    def _finger_point(self) -> Tuple[float, float]:
+        """Where the finger points on screen. With precision on the cursor can sit off the
+        finger and stays put after a click, so whether pinches belong together (a double
+        click) is judged by how far the finger moved between them, not the cursor."""
+        if self.cfg.control.precision_min_gain < 1.0 and self.prec_a is not None:
+            return float(self.prec_a[0]), float(self.prec_a[1])
+        return self.cursor
 
     def _end_pinch(self, t: float) -> List[Action]:
         p, self.pinch = self.pinch, None
@@ -589,7 +661,7 @@ class Controller:
         if p.grabbed:
             return [Action("up", *self.cursor, note="drop")]
         n = self.chain + 1 if p.double else 1
-        self.chain, self.chain_at = n, (t, *self.cursor)
+        self.chain, self.chain_at = n, (t, *self._finger_point())
         triple = self.cfg.control.secondary_click == "triple_pinch"
         if n == 1:
             return [Action("click", *self.cursor, count=1)]
@@ -620,6 +692,7 @@ class Controller:
             acts.append(Action("up", *self.cursor, note="released"))
         self.pinch = None
         self.last_palm = None
+        self.carry_on = False
         self.last_pose = Pose.NONE
         self.fast_pinch, self.flip_run = False, 0
         self.pending, self.chain = None, 0
