@@ -46,6 +46,9 @@ Follow these rules for every change. No dash characters in messages or descripti
   branch named after it (`feat/snapping`, `fix/pinch-release`), is built and tested there,
   and is merged into main only when it works.
 * A feature that feels wrong in the user's test is abandoned on its branch; main stays clean.
+* For the user's live test, combine the branches to try into a `test/<round>` branch (for
+  example `test/round7`). The "(test)" Dock app runs the newest `test/` branch. Merge the
+  feature branches into main only after the user says they work.
 
 **Pull requests**
 * Open one for each branch, describing what it does and why; give the user the link.
