@@ -134,7 +134,7 @@ def test_three_finger_pinch_is_right_click_only():
 
 
 def test_lowering_hands_deactivates_and_releases_grab():
-    s = Script(grab_mode="hold").activate()
+    s = Script(grab_mode="hold", lower_hand="off").activate()
     s.run(0.2, lambda i, n: hand(Pose.POINT, pinch=0.8))
     s.run(1.2, lambda i, n: hand(Pose.PINCH, pinch=0.15))       # grabbed
     assert "down" in s.kinds()
@@ -477,3 +477,18 @@ def test_held_double_click_goes_out_before_a_new_unrelated_click():
     s.run(0.25, lambda i, n: _box_hand(s, 0.7, 0.7))
     clicks = [(a.count, a.x < 500) for a in s.actions if a.kind == "click"]
     assert clicks == [(1, True), (2, True), (1, False)]
+
+
+def test_lowering_the_hand_pauses_and_raising_it_resumes_at_the_finger():
+    """Decision 2026-12-14 (live test 6): control stays on; lowering pauses, raising the
+    hand resumes at once with the cursor where the finger points (no palm hold)."""
+    s = Script(grab_mode="hold").activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.3, lambda i, n: _box_hand(s, 0.3, 0.3))
+    s.run(1.2, lambda i, n: _box_hand(s, 0.3, 0.3, Pose.PINCH, 0.15))   # grabbed
+    assert "down" in s.kinds()
+    s.run(5.0, lambda i, n: None)                                        # hand down a while
+    assert s.c.state == State.PAUSED and s.kinds()[-1] == "up" and "deactivate" not in s.kinds()
+    s.run(0.5, lambda i, n: _box_hand(s, 0.8, 0.6))                      # raised, pointing
+    assert s.c.state == State.ACTIVE
+    assert abs(s.c.cursor[0] - 800) < 40 and abs(s.c.cursor[1] - 600) < 40

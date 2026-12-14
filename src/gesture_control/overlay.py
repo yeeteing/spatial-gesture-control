@@ -181,11 +181,12 @@ def draw_feedback(out: np.ndarray, hand: TrackedHand, stats: Stats) -> None:
 def draw_control(out: np.ndarray, stats: Stats) -> None:
     """Top center status indicator (a preview of the Phase 5 indicator) and action log."""
     W = out.shape[1]
-    color = {"active": GREEN, "deactivating": AMBER, "inactive": GREY, "stopped": RED}.get(stats.control_state, GREY)
+    color = {"active": GREEN, "deactivating": AMBER, "paused": AMBER, "inactive": GREY, "stopped": RED}.get(stats.control_state, GREY)
     mode = {"live": "LIVE", "dry_run": "DRY RUN (no clicks)"}.get(stats.control_mode, "")
     title = stats.control_state.upper()
     hint = {"inactive": "hold an open palm still to activate",
             "deactivating": "raise a hand to stay active",
+            "paused": "raise a hand to continue",
             "stopped": "emergency stop: x or the hotkey resumes",
             "active": stats.control_hint or "point to move, pinch to click"}.get(stats.control_state, "")
     w = 340

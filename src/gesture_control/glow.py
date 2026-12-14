@@ -212,6 +212,8 @@ def pill_text(state: str, progress: float, live: bool) -> Tuple[str, Tuple[float
         return "Stopped: Ctrl Opt Cmd resumes" + tag, (1.0, 0.3, 0.3)
     if state == "active":
         return "Gesture control on" + tag, (0.3, 0.95, 0.45)
+    if state == "paused":
+        return "Paused: raise your hand to continue" + tag, (1.0, 0.8, 0.3)
     if state == "deactivating":
         return "Hand lowered: turning off" + tag, (1.0, 0.8, 0.3)
     if progress > 0:

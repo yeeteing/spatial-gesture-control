@@ -33,6 +33,7 @@ class State(Enum):
     INACTIVE = "inactive"
     ACTIVE = "active"
     DEACTIVATING = "deactivating"
+    PAUSED = "paused"            # lower_hand = "pause": hand lowered, raising it resumes
     STOPPED = "stopped"          # emergency stop: ignores hands until resumed
 
 
@@ -178,7 +179,7 @@ class Controller:
             g.target = self.snapper.current
         if self.result is not None and t - self.result[0] <= 1.0:
             g.result, g.result_age = self.result[1], t - self.result[0]
-        if self.state not in (State.ACTIVE, State.DEACTIVATING) or self.hand_seen is None \
+        if self.state not in (State.ACTIVE, State.DEACTIVATING, State.PAUSED) or self.hand_seen is None \
                 or t - self.hand_seen[0] > 0.25:
             return g
         r = self.hand_seen[1]
@@ -251,11 +252,18 @@ class Controller:
         raised = [h for h in hands if h.palm[1] < c.lowered_y]
         if raised:
             self.lowered_since = None
-            if self.state == State.DEACTIVATING:
+            if self.state in (State.DEACTIVATING, State.PAUSED):
                 self.state = State.ACTIVE
             return []
         if self.lowered_since is None:
             self.lowered_since = t
+        if c.lower_hand == "pause":
+            # User decision 2026-12-14 (live test 6): control stays on until turned off;
+            # lowering the hand only pauses it, and raising it resumes at once, with the
+            # cursor placed where the finger points. The palm hold cost about 30 s in
+            # four minutes of testing.
+            self.state = State.PAUSED
+            return self._release_all()
         if t - self.lowered_since >= c.deactivate_after_s:
             acts = self._release_all()
             self.state = State.INACTIVE

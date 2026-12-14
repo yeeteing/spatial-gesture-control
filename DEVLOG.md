@@ -438,3 +438,15 @@ chain. Now the held double click goes out first, when the unrelated pinch starts
 Replays: phase2f double click at 188.6 s now precedes the click; the pinches after it
 now chain (a triple, so 1 more right click: phase2f right clicks 1 to 2, phase2e 2 to 3).
 Tests: 84 pass.
+
+## 2026-12-14 Control stays on; lowering the hand pauses
+User decision (live test 6): having to hold the palm again after every lowering is
+annoying (replay: 5 deactivations in 228 s, about 30 s spent re-activating).
+* New lower_hand = "pause" (default): with no raised hand the state is PAUSED (drag
+  dropped, nothing clicks); a raised hand resumes at once and the cursor goes where the
+  finger points. "off" keeps the old 1.5 s deactivation.
+* Turning off is Control + Option + Command for now. An open palm hold was not reused as
+  the off gesture: test 6 has 16 still open palm holds of 0.7 to 17 s during normal use.
+* Replays now stay active through the old re-activation gaps, so counts are not
+  comparable (phase2f: 1 activation, 19 clicks, 3 double clicks, 2 right clicks, 1 drag).
+Tests: 85 pass.
