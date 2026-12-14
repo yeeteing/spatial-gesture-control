@@ -558,3 +558,19 @@ median 127 px off where the finger pointed.
 Replay phase2h: pointer to real fingertip median 127 to 9 px (thumb near), 30 to 13 px
 (thumb apart). phase2c to phase2f unchanged; phase2b 13 clicks, 3 double clicks, 1 right
 click (was 15, 1, 1). Tests: 87 pass.
+
+## 2026-12-14 Live test 9: holding a pinch over text could not select it
+Recording phase2i. "When I click and hold still around text, I was intuitively trying to
+select text but I cannot do it." Two pinches were held 3.9 s and 1.6 s; after resting,
+the pinched fingertip moved 0.05 of the frame (palm only 0.03), short of the 0.06 of palm
+travel a drag needed, so both were clicks.
+* A drag now starts from palm or fingertip travel after the rest, drag_start_distance
+  0.06 to 0.04.
+* The drag moves from where the pinch pressed, including the movement since the rest
+  (it leapt 400 px at the grab to where the pointer had drifted), and follows the
+  pinched fingertip.
+* When the fingers start to open the drag holds, so the drop lands where it was (the
+  opening index flicked it 650 px up).
+Replay phase2i: the 82 s pinch selects about 75 px downwards. Older recordings, from when
+click pinches were held longer, gain drags (phase2b 4, phase2c 1, phase2e 3, phase2f 2,
+was 0, 0, 0, 1). Tests: 86 pass.

@@ -624,3 +624,27 @@ def test_reopening_after_a_click_does_not_move_the_cursor():
     s.run(0.25, lambda i, n: h(0.5 - 0.05 * i / n, pinch=0.55))   # reopening, tip lifts
     click = next(a for a in s.actions if a.kind == "click")
     assert np.hypot(s.c.cursor[0] - click.x, s.c.cursor[1] - click.y) < 8   # 19 px without the hold
+
+
+def test_select_text_by_moving_the_pinched_finger():
+    """Live test 9 (phase2i): pinch, rest, then move only the pinched finger to select
+    text. It clicked instead: the drag needed 0.06 of palm travel. Now the fingertip counts,
+    the drag starts where the pinch pressed, and the drop lands before the fingers open."""
+    s = Script(cursor_box="fixed").activate()
+    def h(tip_y, pose=Pose.POINT, pinch=0.9):
+        x = hand(pose, x=0.6, y=0.6, pinch=pinch)              # the palm stays put
+        x.index_tip = np.array([0.55, tip_y])
+        return x
+    s.run(0.8, lambda i, n: h(0.45))
+    s.run(0.4, lambda i, n: h(0.5, Pose.PINCH, 0.15))          # press and rest
+    press = s.c.cursor
+    s.run(1.0, lambda i, n: h(0.5 + 0.06 * i / n, Pose.PINCH, 0.15))   # the finger moves down
+    s.run(0.1, lambda i, n: h(0.56, Pose.PINCH, 0.6))           # fingers start to open
+    s.run(0.3, lambda i, n: h(0.35, pinch=0.9))                 # open: the index flicks up
+    kinds = s.kinds()
+    assert "down" in kinds and "up" in kinds and "click" not in kinds
+    down = next(a for a in s.actions if a.kind == "down")
+    up = next(a for a in s.actions if a.kind == "up")
+    assert np.hypot(down.x - press[0], down.y - press[1]) < 5    # starts where it pressed
+    assert up.y - down.y > 60                                    # selected downwards
+    assert up.y > down.y                                         # not flicked up on release
