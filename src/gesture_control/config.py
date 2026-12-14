@@ -96,7 +96,7 @@ class ControlConfig:
     release_rise: float = 0.15          # pinch released when the fingers open this much from their closest
     press_drop: float = 0.12            # within a multi pinch: closing this much again is the next press
     click_lookback_s: float = 0.3       # a click lands where the cursor was this long before the press
-    precision_min_gain: float = 0.6         # slow hand: the cursor moves this share of the finger (1 = off)
+    precision_min_gain: float = 0.8         # slow hand: the cursor moves this share of the finger (1 = off)
     precision_slow: float = 0.3             # ... at or below this speed (screen widths per second)
     precision_fast: float = 1.2             # full speed from this hand speed up
     precision_realign: float = 0.5          # moving fast: close this share of the movement of the gap

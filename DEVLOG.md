@@ -507,3 +507,10 @@ Recording phase2j. Sweeping along the menu bar the cursor trailed the finger by 
 * precision_max_gap 40 to 24 px.
 Replay phase2j: cursor to fingertip median 46 to 36 px; one frame steps after clicks
 unchanged; phase2b to phase2f clicks unchanged. Tests: 89 pass.
+
+## 2026-12-14 Live test 11: cursor speed and slow text selection
+Recording phase2k. The user wished the cursor moved "slightly more normal speed wise", and
+selecting text (a drag) felt slow.
+* precision_min_gain 0.6 to 0.8: a slow 100 px hand movement now moves the cursor about
+  75 px instead of about 50.
+* While dragging, the precision slowdown is off (gain 1): the selection follows the finger.
