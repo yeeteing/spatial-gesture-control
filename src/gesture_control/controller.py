@@ -560,6 +560,8 @@ class Controller:
         speed = float(np.hypot(*d)) / max(size[0], 1.0) / dt            # screen widths per second
         k = np.clip((speed - c.precision_slow) / max(c.precision_fast - c.precision_slow, 1e-6), 0.0, 1.0)
         gain = c.precision_min_gain + (1.0 - c.precision_min_gain) * k
+        if self.pinch is not None and self.pinch.grabbed:
+            gain = 1.0        # dragging or selecting text follows the finger one to one
         p = self.prec + gain * d
         gap = aim - p
         g = float(np.hypot(*gap))

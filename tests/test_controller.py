@@ -516,7 +516,21 @@ def test_slow_movement_moves_the_cursor_less_than_the_finger():
     s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5))
     x0 = s.c.cursor[0]
     s.run(1.0, lambda i, n: _box_hand(s, 0.5 + 0.1 * i / (n - 1), 0.5))   # 100 px in 1 s: slow
-    assert 25 < s.c.cursor[0] - x0 < 70
+    assert 50 < s.c.cursor[0] - x0 < 90
+
+
+def test_slow_drag_follows_the_finger_one_to_one():
+    """Live test 11: selecting text felt slow. A drag no longer gets the precision slowdown."""
+    s = Script(secondary_click="off").activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5))
+    s.run(0.4, lambda i, n: _box_hand(s, 0.5, 0.5, Pose.PINCH, 0.15))   # grab: rest a moment
+    s.run(0.2, lambda i, n: _box_hand(s, 0.5 + 0.1 * i / (n - 1), 0.5, Pose.PINCH, 0.15))
+    s.run(0.3, lambda i, n: _box_hand(s, 0.6, 0.5, Pose.PINCH, 0.15))
+    assert s.c.pinch.grabbed
+    x0 = s.c.cursor[0]
+    s.run(1.0, lambda i, n: _box_hand(s, 0.6 + 0.05 * i / (n - 1), 0.5, Pose.PINCH, 0.15))   # slow
+    assert s.c.cursor[0] - x0 > 55        # finger moved 50 px; slowed down it was 50
 
 
 def test_fast_movement_reaches_the_screen_edge():

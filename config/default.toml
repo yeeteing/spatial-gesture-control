@@ -83,7 +83,7 @@ press_drop = 0.12              # during a double/triple pinch, closing again thi
 click_lookback_s = 0.3         # a click lands where you pointed this long before the pinch registered
 # Precision when slow (experiment after live test 6, "the cursor moves too fast"): slow,
 # small finger movements move the cursor less, fast ones move it fully, like a trackpad.
-precision_min_gain = 0.6       # slow movement: the cursor moves this share (1 = off, exact mapping)
+precision_min_gain = 0.8       # slow movement: the cursor moves this share (1 = off, exact mapping)
 precision_slow = 0.3           # up to this hand speed, in screen widths per second
 precision_fast = 1.2           # full speed from this hand speed on
 precision_realign = 0.5        # moving fast, the cursor closes this share of the movement of its

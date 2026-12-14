@@ -613,3 +613,10 @@ targets within the 28 pt snap radius, where neighbours 30 pt away did not count.
 * Targets count as crowded within the release distance (44 pt), not the snap radius.
 Not replayable (recordings hold no screen targets); a menu bar test covers it.
 Tests: 88 pass.
+
+## 2026-12-14 Live test 11: cursor speed and slow text selection
+Recording phase2k. The user wished the cursor moved "slightly more normal speed wise", and
+selecting text (a drag) felt slow.
+* precision_min_gain 0.6 to 0.8: a slow 100 px hand movement now moves the cursor about
+  75 px instead of about 50.
+* While dragging, the precision slowdown is off (gain 1): the selection follows the finger.
