@@ -472,3 +472,19 @@ targets are hard. Chosen to try: like a trackpad, slow movement moves the cursor
 * Replay phase2f: median cursor movement while pointing 4.8 to 2.2 px per frame, p90 25.8
   to 17.1; gap to the finger median 47 px. Clicks unchanged.
 Experiment: on its branch until tried in live test 7. Tests: 88 pass.
+
+## 2026-12-14 Live test 7: cursor jumps after a pinch
+Recording phase2g. "When I point and then pinch, the cursor moves down before the fingers
+meet." The click itself lands where the finger pointed (the lookback), but the cursor is
+held during the pinch and while the fingers close, and when the hold ended it caught up
+with the finger in one jump: 93 px down right after the click at 44.3 s, and a 78 px
+slide before the next pinch from an earlier hold.
+* With precision on, after a pinch or the closing hold the cursor carries on from where
+  it is; the gap to the finger closes like any precision gap (only when moving fast, and
+  never more than precision_max_gap). Pointing again after a pause, an open palm or a fist
+  still starts right under the finger.
+* Double and triple pinches are now judged by how far the finger moved between them, not
+  the cursor (the cursor no longer moves after a click, which merged three slow pinches
+  into a right click).
+Replay phase2g: median cursor move in the 0.4 s after a click 87 to 9 px; 10 clicks and 1
+double click (was 11 clicks). phase2d to phase2f unchanged. Tests: 89 pass.

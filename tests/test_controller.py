@@ -521,3 +521,17 @@ def test_precision_cursor_starts_under_the_finger_after_lowering():
     s.run(0.5, lambda i, n: None)
     s.run(0.4, lambda i, n: _box_hand(s, 0.3, 0.7))
     assert abs(s.c.cursor[0] - 300) < 15 and abs(s.c.cursor[1] - 700) < 15
+
+
+def test_no_cursor_jump_after_a_click():
+    """Live test 7 (phase2g, 44.3 s): the hand moved while pinched, and on release the
+    cursor jumped 93 px to the finger. It now carries on from where it clicked."""
+    s = Script(cursor_box="fixed").activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5))
+    s.run(0.3, lambda i, n: _box_hand(s, 0.5, 0.5 + 0.08 * i / n, Pose.PINCH, 0.15))  # hand sinks
+    s.run(0.3, lambda i, n: _box_hand(s, 0.5, 0.58))                   # released, held still
+    click = next(a for a in s.actions if a.kind == "click")
+    assert np.hypot(s.c.cursor[0] - click.x, s.c.cursor[1] - click.y) < 10
+    s.run(0.6, lambda i, n: _box_hand(s, 0.5 + 0.4 * i / n, 0.58))     # a fast move
+    assert s.c.cursor[0] > 750                                          # still reaches far
