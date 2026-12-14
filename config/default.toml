@@ -81,8 +81,19 @@ release_rise = 0.15            # a pinch is released when thumb and index open t
                                # closest point in that pinch (follows your own pinch style)
 press_drop = 0.12              # during a double/triple pinch, closing again this much is the next pinch
 click_lookback_s = 0.3         # a click lands where you pointed this long before the pinch registered
+# Precision when slow (experiment after live test 6, "the cursor moves too fast"): slow,
+# small finger movements move the cursor less, fast ones move it fully, like a trackpad.
+precision_min_gain = 0.8       # slow movement: the cursor moves this share (1 = off, exact mapping)
+precision_slow = 0.3           # up to this hand speed, in screen widths per second
+precision_fast = 1.2           # full speed from this hand speed on
+precision_realign = 0.5        # moving fast, the cursor closes this share of the movement of its
+                               # gap to the finger, so it re-aligns without drifting on its own
+precision_max_gap = 24.0       # px: the cursor never lags the finger by more than this
+precision_catch_up = 0.3       # ... a bigger gap left by a click closes by this share of each movement
 approach_drop = 0.12           # the cursor holds still while thumb and index close this much from
 approach_window_s = 0.4        # their recent widest (live test 6: up to 234 px drift while pinching)
+approach_fast_drop = 0.15      # ... or falls this fast, from any height (live test 11: the index swung
+approach_fast_s = 0.1          # down onto the thumb in 0.1 s and the cursor dove 180 px first)
 exit_drop = 0.1                # lowering the hand: if it dropped this much (frame heights) within
 exit_window_s = 0.6            # this time before leaving, the cursor goes back to where it was
 tip_learn_min_ratio = 0.7      # the fingertip position is followed only while it is away from the thumb
