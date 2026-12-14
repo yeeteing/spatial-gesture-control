@@ -64,3 +64,14 @@ def test_controller_clicks_the_snapped_target():
     sc.run(0.2, near)
     clicks = [a for a in sc.actions if a.kind == "click"]
     assert len(clicks) == 1 and (clicks[0].x, clicks[0].y) == (510.0, 510.0)
+
+
+def test_follows_a_target_that_grows_like_a_magnified_dock_icon():
+    """Live test 6: the Dock highlight looked distorted; Dock icons change size as the
+    cursor nears them, so the snapped frame must follow the new size."""
+    s = Snapper()
+    s.set_targets([ICON])
+    s.apply(132, 132)
+    grown = (92.0, 84.0, 80.0, 80.0)
+    s.set_targets([grown])
+    assert s.apply(132, 132) == (132.0, 124.0) and s.current == grown

@@ -259,6 +259,10 @@ class GlowOverlay:
             AK.NSWindowCollectionBehaviorCanJoinAllSpaces | AK.NSWindowCollectionBehaviorStationary
             | AK.NSWindowCollectionBehaviorFullScreenAuxiliary | AK.NSWindowCollectionBehaviorIgnoresCycle)
         view = view_cls.alloc().initWithFrame_(((0, 0), (rect.size.width, rect.size.height)))
+        try:   # redraw at the new size instead of stretching the old picture
+            view.setLayerContentsRedrawPolicy_(AK.NSViewLayerContentsRedrawDuringViewResize)
+        except Exception:  # noqa: BLE001
+            pass
         win.setContentView_(view)
         return win, view
 
@@ -280,16 +284,21 @@ class GlowOverlay:
             self._last_style = s
         tgt = glow.target if glow.state != "hidden" else None
         if tgt != self._last_target:
+            # Live test 6: the Dock highlight looked distorted. Resizing a window stretches
+            # its old picture until the next redraw (and Dock icons change size as the
+            # cursor nears them), so the frame is resized and redrawn in the same step.
             self.target.on = tgt is not None
             if tgt is not None:
                 tx, ty, tw, th = tgt
                 kx, ky = self.frame.size.width / max(sw, 1), self.frame.size.height / max(sh, 1)
                 x0 = self.frame.origin.x + tx * kx - TARGET_PAD
                 y0 = self.frame.origin.y + self.frame.size.height - (ty + th) * ky - TARGET_PAD
-                self.target_win.setFrame_display_(((x0, y0), (tw * kx + 2 * TARGET_PAD,
-                                                              th * ky + 2 * TARGET_PAD)), False)
-                self.target.setFrame_(((0, 0), (tw * kx + 2 * TARGET_PAD, th * ky + 2 * TARGET_PAD)))
-            self.target.setNeedsDisplay_(True)
+                size = (tw * kx + 2 * TARGET_PAD, th * ky + 2 * TARGET_PAD)
+                self.target.setFrame_(((0, 0), size))
+                self.target_win.setFrame_display_(((x0, y0), size), True)
+            else:
+                self.target.setNeedsDisplay_(True)
+                self.target.displayIfNeeded()
             self._last_target = tgt
         text, color = pill_text(state, progress, live)
         key = (text, color, round(progress, 2))

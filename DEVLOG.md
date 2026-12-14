@@ -422,3 +422,11 @@ Replay phase2f: drift while closing p90 54 to 1 px (max 234 to 50); cursor trave
 lowering 219 and 685 px to 0 and 15 px. Clicks unchanged (20 clicks, 4 double clicks,
 1 right click, 1 drag); phase2b: two pinches now chain, steadier cursor (1 double click
 and 1 right click instead of 2 double clicks). Tests: 82 pass.
+
+## 2026-12-14 Live test 6: distorted Dock highlight
+User: the light around a Dock icon looks distorted. Likely causes: the highlight window
+was resized without redrawing (macOS stretches the old picture until the next draw), and
+Dock icons change size as the cursor nears them, so the frame changes often.
+* The highlight is resized and redrawn in one step, with redraw during resize.
+* The snapped target follows the same element when its frame changes (overlap 50% or more).
+Not verifiable here (macOS only); to check in live test 7. Tests: 83 pass.
