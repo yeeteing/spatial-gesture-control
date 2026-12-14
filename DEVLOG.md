@@ -488,3 +488,15 @@ slide before the next pinch from an earlier hold.
   into a right click).
 Replay phase2g: median cursor move in the 0.4 s after a click 87 to 9 px; 10 clicks and 1
 double click (was 11 clicks). phase2d to phase2f unchanged. Tests: 89 pass.
+
+## 2026-12-14 Live test 8: precision cursor feels laggy
+Recording phase2h. "The cursor is lagging." The time delay is only about one frame
+(35 ms); what lags is distance: slow moves build up a gap between finger and cursor that
+only fast moves close, so the cursor trailed the fingertip by a median 70 px, nearly
+always at its limit (precision off: 20 px).
+* precision_min_gain 0.4 to 0.6, precision_max_gap 120 to 40 px.
+* A bigger gap left by a click (the hand moved while pinched) is allowed and closes by
+  precision_catch_up 0.3 of each movement; clamping it to 40 px at once snapped the
+  cursor 26 to 47 px (median) right after clicks.
+Replay phase2h: cursor to fingertip median 70 to 51 px; largest one frame step in the
+0.4 s after a click median 0 px. phase2b to phase2f clicks unchanged. Tests: 89 pass.

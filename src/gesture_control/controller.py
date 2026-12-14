@@ -102,6 +102,7 @@ class Controller:
     prec: Optional[np.ndarray] = None                           # precision cursor (screen px)
     prec_a: Optional[np.ndarray] = None                         # finger target last frame
     prec_t: float = 0.0
+    prec_cap: float = 0.0                                       # gap allowed right now (px)
     carry_on: bool = False                                      # cursor was held: carry on from it
     exit_done: bool = False                                     # cursor already restored for this hand drop
     drag_distance: float = 0.0
@@ -497,9 +498,14 @@ class Controller:
             # cursor jumped to where the finger had moved meanwhile (93 px down after the
             # click at 44.3 s). It carries on from where it is; the gap closes like any other.
             self.prec, self.prec_a, self.prec_t = np.clip(np.asarray(self.cursor, dtype=float), 0.0, size), a.copy(), t
+            # The gap left by the hold may exceed precision_max_gap: allow it, and close it
+            # as the hand moves (live test 8: clamping it at once snapped the cursor 26 to
+            # 47 px right after the click).
+            self.prec_cap = max(c.precision_max_gap, float(np.hypot(*(aim - self.prec))))
             return self.prec
         if entering or self.prec is None or self.prec_a is None:
             self.prec, self.prec_a, self.prec_t = aim.copy(), a.copy(), t
+            self.prec_cap = c.precision_max_gap
             return aim
         d = a - self.prec_a
         dt = max(t - self.prec_t, 1e-3)
@@ -514,8 +520,12 @@ class Controller:
             # Re-align only with faster movement (k), so slow aiming keeps its precision,
             # and never let the cursor fall more than precision_max_gap behind the finger.
             step = c.precision_realign * k * float(np.hypot(*d))
-            step = max(step, g - c.precision_max_gap)
+            if self.prec_cap > c.precision_max_gap:     # a gap left by a hold: any movement closes it
+                step = max(step, c.precision_catch_up * float(np.hypot(*d)))
+            step = max(step, g - self.prec_cap)
             p = p + gap * min(1.0, step / g)
+            g = float(np.hypot(*(aim - p)))
+        self.prec_cap = max(c.precision_max_gap, min(self.prec_cap, g))
         self.prec = np.clip(p, 0.0, size)
         return self.prec
 
