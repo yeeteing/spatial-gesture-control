@@ -81,6 +81,10 @@ release_rise = 0.15            # a pinch is released when thumb and index open t
                                # closest point in that pinch (follows your own pinch style)
 press_drop = 0.12              # during a double/triple pinch, closing again this much is the next pinch
 click_lookback_s = 0.3         # a click lands where you pointed this long before the pinch registered
+approach_drop = 0.12           # the cursor holds still while thumb and index close this much from
+approach_window_s = 0.4        # their recent widest (live test 6: up to 234 px drift while pinching)
+exit_drop = 0.1                # lowering the hand: if it dropped this much (frame heights) within
+exit_window_s = 0.6            # this time before leaving, the cursor goes back to where it was
 tip_learn_min_ratio = 0.7      # the fingertip position is followed only while it is away from the thumb
 activate_hold_s = 0.7          # hold an open palm (facing the camera, still) this long to activate
 activate_max_speed = 0.15      # palm must move slower than this (frame widths per second)

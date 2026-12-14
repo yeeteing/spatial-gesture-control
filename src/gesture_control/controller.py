@@ -96,6 +96,9 @@ class Controller:
     vmin: float = 0.0
     vmax: float = 0.0
     cursor_hist: Deque[Tuple[float, float, float]] = field(default_factory=lambda: deque(maxlen=60))
+    palm_hist: Deque[Tuple[float, float]] = field(default_factory=lambda: deque(maxlen=60))   # t, palm y
+    point_since: float = -1e9                                   # pointing (re)started: lookbacks stop here
+    exit_done: bool = False                                     # cursor already restored for this hand drop
     drag_distance: float = 0.0
     fast_pinch: bool = False
     flip_run: int = 0
@@ -204,6 +207,10 @@ class Controller:
         if self.state == State.INACTIVE:          # just deactivated
             return self._logged(acts)
         hand = self._control_hand(hands)
+        if hand is None or hand.palm[1] >= self.cfg.control.lowered_y:
+            acts += self._restore_on_exit(t)
+        elif self.exit_done and hand.pose == Pose.POINT:
+            self.exit_done = False
         if hand is not None:
             self.hand_seen = (t, float(hand.features.pinch_index))
             acts += self._update_hand(hand, t)
@@ -319,6 +326,7 @@ class Controller:
         self.ratios.append((t, float(h.features.pinch_index)))
         self.poses.append((t, h.pose))
         self.cursor_hist.append((t, *self.cursor))
+        self.palm_hist.append((t, float(h.palm[1])))
         pinched = self._pinch_state(h, t)
         if pinched:
             pose = Pose.PINCH_TWO if (c.secondary_click == "three_finger" and h.raw_pose == Pose.PINCH_TWO) \
@@ -336,7 +344,9 @@ class Controller:
             # Click where the finger pointed before it started closing: the fingertip
             # drifts toward the thumb during the pinch (fifth live test: "the cursor did
             # not freeze when I pointed at a folder and clicked").
-            at = self._cursor_before(t - c.click_lookback_s)
+            # Not before pointing (re)started: live test 6 (167 s) jumped 270 px back to
+            # where the cursor was before the hand came up.
+            at = self._cursor_before(t - c.click_lookback_s, self.point_since)
             if np.hypot(at[0] - self.cursor[0], at[1] - self.cursor[1]) > 0.5:
                 self.cursor = at
                 acts.append(Action("move", *at))
@@ -389,6 +399,10 @@ class Controller:
         if not moving:
             self.last_palm = None
             return acts
+        if pose == Pose.POINT and self.exit_done:
+            return acts                           # hand dropping: hold where it was restored
+        if pose == Pose.POINT and self._closing(t):
+            return acts                           # fingers closing toward a pinch: hold still
         if c.cursor_mode == "absolute":
             new = self._absolute_target(h, t)
             if new is None:
@@ -420,6 +434,7 @@ class Controller:
         v = (py - by0) / max(by1 - by0, 1e-6)
         if self.last_palm is None:          # (re)entering: no lag from old positions
             self.cursor_filter.reset()
+            self.point_since = t
         f = self.cursor_filter(np.clip([u, v], 0.0, 1.0), t)
         fx, fy = float(f[0]) * (self.screen[0] - 1), float(f[1]) * (self.screen[1] - 1)
         self.last_palm = np.asarray(h.palm, dtype=float)
@@ -428,14 +443,50 @@ class Controller:
             return None
         return fx, fy
 
-    def _cursor_before(self, t: float) -> Tuple[float, float]:
-        best = None
+    def _cursor_before(self, t: float, not_before: float = -1e9) -> Tuple[float, float]:
+        """Cursor position at time t, using only history after not_before. (History entries
+        hold the cursor at the start of each frame, so the frame that re-entered pointing
+        still shows the stale position: hence strictly after.)"""
+        best = first = None
         for tt, x, y in self.cursor_hist:
+            if tt <= not_before:
+                continue
+            if first is None:
+                first = (x, y)
             if tt <= t:
                 best = (x, y)
-        if best is None and self.cursor_hist:
-            best = self.cursor_hist[0][1:]
+        best = best or first
         return best if best is not None else self.cursor
+
+    def _closing(self, t: float) -> bool:
+        """Thumb and index are closing toward a pinch: the ratio dropped approach_drop from
+        its recent maximum. The fingertip moves toward the thumb meanwhile, which dragged
+        the cursor up to 234 px away from the target in live test 6."""
+        c = self.cfg.control
+        if c.approach_drop <= 0 or not self.ratios:
+            return False
+        r = self.ratios[-1][1]
+        recent = [rr for (tt, rr) in self.ratios if t - tt <= c.approach_window_s]
+        return r < c.pinch_open_ratio and max(recent) - r >= c.approach_drop
+
+    def _restore_on_exit(self, t: float) -> List[Action]:
+        """The hand dropped out of control: put the cursor back where it was before the
+        drop started. Live test 6: lowering the hand dragged the cursor 220 to 690 px down."""
+        c = self.cfg.control
+        if self.exit_done or c.exit_drop <= 0 or (self.pinch is not None and self.pinch.grabbed):
+            return []
+        recent = [(tt, y) for (tt, y) in self.palm_hist if t - tt <= c.exit_window_s]
+        if len(recent) < 2:
+            return []
+        t_top, y_top = min(recent, key=lambda r: r[1])
+        if recent[-1][1] - y_top < c.exit_drop:
+            return []
+        self.exit_done = True
+        at = self._cursor_before(t_top, self.point_since)
+        if np.hypot(at[0] - self.cursor[0], at[1] - self.cursor[1]) <= 0.5:
+            return []
+        self.cursor = at
+        return [Action("move", *at, note="hand lowered")]
 
     def _pointer(self, h) -> Tuple[float, float]:
         """The point that drives the absolute cursor.
