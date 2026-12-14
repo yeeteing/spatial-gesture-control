@@ -232,7 +232,7 @@ def test_absolute_cursor_matches_hand_position():
     box = s.c.cfg.control.box
     s.run(1.0, lambda i, n: hand(Pose.POINT, x=box[0], y=box[1]))          # top left corner
     assert s.c.cursor[0] < 5 and s.c.cursor[1] < 5
-    s.run(1.0, lambda i, n: hand(Pose.POINT, x=0.99, y=0.99))              # past the box: clamped
+    s.run(1.0, lambda i, n: hand(Pose.POINT, x=0.99, y=0.9))               # past the box: clamped
     assert s.c.cursor[0] > s.c.screen[0] - 5 and s.c.cursor[1] > s.c.screen[1] - 5
     s.run(1.0, lambda i, n: hand(Pose.POINT, x=0.5, y=(box[1] + box[3]) / 2))
     assert abs(s.c.cursor[0] - s.c.screen[0] / 2) < 5
@@ -492,3 +492,18 @@ def test_lowering_the_hand_pauses_and_raising_it_resumes_at_the_finger():
     s.run(0.5, lambda i, n: _box_hand(s, 0.8, 0.6))                      # raised, pointing
     assert s.c.state == State.ACTIVE
     assert abs(s.c.cursor[0] - 800) < 40 and abs(s.c.cursor[1] - 600) < 40
+
+
+def test_a_short_tracking_gap_does_not_pause():
+    """Live test 7 (phase2g): pointing at the camera loses the hand for 0.1 to 0.5 s,
+    which flickered "Paused" and dropped a held drag. Gaps under pause_grace_s are bridged."""
+    s = Script(grab_mode="hold").activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.3, lambda i, n: _box_hand(s, 0.3, 0.3))
+    s.run(1.2, lambda i, n: _box_hand(s, 0.3, 0.3, Pose.PINCH, 0.15))   # grabbed
+    s.run(0.4, lambda i, n: None)                                        # tracking gap
+    assert s.c.state == State.ACTIVE and "up" not in s.kinds()
+    s.run(0.3, lambda i, n: _box_hand(s, 0.3, 0.3, Pose.PINCH, 0.15))   # still holding
+    assert "up" not in s.kinds()
+    s.run(0.8, lambda i, n: None)                                        # a real pause
+    assert s.c.state == State.PAUSED and s.kinds()[-1] == "up"
