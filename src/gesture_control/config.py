@@ -100,7 +100,7 @@ class ControlConfig:
     precision_slow: float = 0.3             # ... at or below this speed (screen widths per second)
     precision_fast: float = 1.2             # full speed from this hand speed up
     precision_realign: float = 0.5          # moving fast: close this share of the movement of the gap
-    precision_max_gap: float = 40.0         # px: the cursor never lags the finger by more than this
+    precision_max_gap: float = 24.0         # px: the cursor never lags the finger by more than this
     precision_catch_up: float = 0.3         # a bigger gap left by a click closes by this share of each movement
     distance_ref_palm: float = 0.17         # apparent palm length (image widths) the box is made for (0 = off)
     distance_min_scale: float = 0.35        # far away the box shrinks to at most this share

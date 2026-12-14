@@ -585,3 +585,10 @@ replayed; checked with tests.)
   icon in its cell, count once) the cursor moves freely and the target under it is only
   highlighted. A lone target still pulls as before.
 Tests: 87 pass.
+
+## 2026-12-14 Live test 10: cursor trails along the menu bar
+Recording phase2j. Sweeping along the menu bar the cursor trailed the finger by about
+38 px, close to one menu item, which read as lag.
+* precision_max_gap 40 to 24 px.
+Replay phase2j: cursor to fingertip median 46 to 36 px; one frame steps after clicks
+unchanged; phase2b to phase2f clicks unchanged. Tests: 89 pass.
