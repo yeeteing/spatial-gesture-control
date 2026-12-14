@@ -533,3 +533,14 @@ always at its limit (precision off: 20 px).
   cursor 26 to 47 px (median) right after clicks.
 Replay phase2h: cursor to fingertip median 70 to 51 px; largest one frame step in the
 0.4 s after a click median 0 px. phase2b to phase2f clicks unchanged. Tests: 89 pass.
+
+## 2026-12-14 Live test 8: relaxed pointing not recognised
+Recording phase2h. "When I move my index finger to point left or right instead of moving
+my hand, the cursor could not detect it." While active, 311 frames with a visible hand
+(26%) were neither pointing nor any other pose, so the cursor froze. Most held the index
+out and the middle curled, with ring and pinky only half curled (PIP about 57 to 60
+degrees, short of the 65 for curled); a hand turned sideways also read the ring as out.
+* POINT is now: index out, middle not out, and ring and pinky not both out (was: ring or
+  pinky fully curled). Open palm, fist and pinch are unchanged.
+Replay phase2h: such frames 311 to 22, pointing frames 875 to 1236. phase2b to phase2e
+unchanged; phase2f one more click (69.2 s, a pinch from a relaxed point). Tests: 89 pass.

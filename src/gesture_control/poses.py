@@ -63,8 +63,12 @@ def classify(features: HandFeatures, index_pinched: bool, middle_pinched: bool,
         return Pose.PINCH
     f = features.fingers
     four = ("index", "middle", "ring", "pinky")
-    if f["index"] == EXTENDED and all(f[x] != EXTENDED for x in ("middle", "ring", "pinky")) \
-            and (f["ring"] == CURLED or f["pinky"] == CURLED):
+    # Pointing: the index out, the middle folded, and ring and pinky not both out. Live test
+    # 8 (phase2h): a relaxed point holds ring and pinky only half curled (PIP about 57 to
+    # 60 degrees, short of "curled"), and a hand turned sideways reads the ring finger as
+    # out; demanding a curled ring or pinky lost 26% of the pointing frames.
+    if f["index"] == EXTENDED and f["middle"] != EXTENDED \
+            and not (f["ring"] == EXTENDED and f["pinky"] == EXTENDED):
         return Pose.POINT
     if all(f[x] == EXTENDED for x in four):
         return Pose.OPEN_PALM
