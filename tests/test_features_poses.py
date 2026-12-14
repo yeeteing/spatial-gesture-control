@@ -150,3 +150,19 @@ def test_image_pinch_ratio_survives_hand_pointing_at_camera():
     new = image_distance_ratio(lm, size, THUMB_TIP, INDEX_TIP, rw)
     assert old > 0.3                            # the old measure no longer saw a pinch
     assert new <= r3 + 0.02                     # the new one stays at the true ratio
+
+
+@pytest.mark.parametrize("ring,pinky", [("partial", "partial"), ("extended", "partial"),
+                                        ("partial", "extended")])
+def test_relaxed_point_with_ring_and_pinky_half_curled(ring, pinky):
+    """Live test 8 (phase2h): a relaxed point holds ring and pinky half curled, and a hand
+    turned sideways reads the ring as out; 26% of pointing frames were lost."""
+    f = compute_features(make_hand(POINT), CFG)
+    f.fingers.update(index=EXTENDED, middle=CURLED, ring=ring, pinky=pinky)
+    assert classify(f, False, False, CFG) == Pose.POINT
+
+
+def test_ring_and_pinky_out_is_not_point():
+    f = compute_features(make_hand(POINT), CFG)
+    f.fingers.update(index=EXTENDED, middle=CURLED, ring=EXTENDED, pinky=EXTENDED)
+    assert classify(f, False, False, CFG) != Pose.POINT
