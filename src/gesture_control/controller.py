@@ -339,6 +339,10 @@ class Controller:
         # Pinch transitions.
         if pose in (Pose.PINCH, Pose.PINCH_TWO) and prev not in (Pose.PINCH, Pose.PINCH_TWO):
             chained = self._chained(t)
+            if not chained:
+                # A double click still held for a possible third pinch goes out first: a new,
+                # unrelated pinch sent its click before it (live test 6, 188.8 s).
+                acts += self._flush_pending(t, force=True)
             # The fingers open only a little between the pinches of a double or triple pinch
             # (about 0.6 in the second live test), so a chained pinch needs no quick close.
             # Click where the finger pointed before it started closing: the fingertip

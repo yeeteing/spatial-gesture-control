@@ -430,3 +430,11 @@ Dock icons change size as the cursor nears them, so the frame changes often.
 * The highlight is resized and redrawn in one step, with redraw during resize.
 * The snapped target follows the same element when its frame changes (overlap 50% or more).
 Not verifiable here (macOS only); to check in live test 7. Tests: 83 pass.
+
+## 2026-12-14 Live test 6: double click sent after the next click
+Replay of phase2f at 188.8 s: a double click held back for a possible third pinch was
+sent after the click of a new, unrelated pinch, and sending it reset the new pinch's
+chain. Now the held double click goes out first, when the unrelated pinch starts.
+Replays: phase2f double click at 188.6 s now precedes the click; the pinches after it
+now chain (a triple, so 1 more right click: phase2f right clicks 1 to 2, phase2e 2 to 3).
+Tests: 84 pass.
