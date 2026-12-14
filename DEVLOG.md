@@ -450,3 +450,12 @@ annoying (replay: 5 deactivations in 228 s, about 30 s spent re-activating).
 * Replays now stay active through the old re-activation gaps, so counts are not
   comparable (phase2f: 1 activation, 19 clicks, 3 double clicks, 2 right clicks, 1 drag).
 Tests: 85 pass.
+
+## 2026-12-14 Test Dock app for trying branches
+User approved: feature branches stay off main until tried, but the Dock app only ran main.
+* launch.command --test runs the newest origin/test/... branch (by commit date), taken as
+  it is on GitHub; at the end it switches back to main. Without a test branch it runs main.
+* It now runs from a temporary copy, because switching branches rewrites the script while
+  bash is reading it; Control + C stops gesture control without killing the launcher.
+* launch_test.command and a second app, "Spatial Gesture Control (test)".
+Checked with a simulated GitHub remote here: test branch run, back to main, main run.

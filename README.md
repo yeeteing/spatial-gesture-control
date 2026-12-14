@@ -40,6 +40,12 @@ Terminal, the camera and Accessibility permissions Terminal already has keep wor
 Quit with Control + C in that window; the emergency stop is Control + Option + Command.
 You can also double click `launch.command` in Finder.
 
+The same script also creates **Spatial Gesture Control (test).app**. It runs the newest
+`test/...` branch instead of main, so you can try a change before it goes into main; when
+you quit, it switches the folder back to main (recordings are pushed from there). If
+there is no test branch it runs main. Run `./scripts/make_launcher.sh` again once to get
+the test app.
+
 ### Phase 2 gestures
 
 | Gesture | Action |
