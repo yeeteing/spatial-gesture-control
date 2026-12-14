@@ -248,7 +248,7 @@ def test_absolute_cursor_is_steady_when_hand_jitters():
 
 
 def test_box_placed_at_activation_without_cursor_jump():
-    s = Script(cursor_box="activation", cursor_point="palm")
+    s = Script(cursor_box="activation", cursor_point="palm", precision_min_gain=1.0)
     s.run(1.0, lambda i, n: hand(Pose.OPEN_PALM, x=0.65, y=0.6))
     assert s.c.state == State.ACTIVE
     x0, y0, x1, y1 = s.c.box
@@ -492,3 +492,60 @@ def test_lowering_the_hand_pauses_and_raising_it_resumes_at_the_finger():
     s.run(0.5, lambda i, n: _box_hand(s, 0.8, 0.6))                      # raised, pointing
     assert s.c.state == State.ACTIVE
     assert abs(s.c.cursor[0] - 800) < 40 and abs(s.c.cursor[1] - 600) < 40
+
+
+# ---- precision when slow (experiment after live test 6) --------------------------------
+def test_slow_movement_moves_the_cursor_less_than_the_finger():
+    s = Script().activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5))
+    x0 = s.c.cursor[0]
+    s.run(1.0, lambda i, n: _box_hand(s, 0.5 + 0.1 * i / (n - 1), 0.5))   # 100 px in 1 s: slow
+    assert 50 < s.c.cursor[0] - x0 < 90
+
+
+def test_slow_drag_follows_the_finger_one_to_one():
+    """Live test 11: selecting text felt slow. A drag no longer gets the precision slowdown."""
+    s = Script(secondary_click="off").activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5))
+    s.run(0.4, lambda i, n: _box_hand(s, 0.5, 0.5, Pose.PINCH, 0.15))   # grab: rest a moment
+    s.run(0.2, lambda i, n: _box_hand(s, 0.5 + 0.1 * i / (n - 1), 0.5, Pose.PINCH, 0.15))
+    s.run(0.3, lambda i, n: _box_hand(s, 0.6, 0.5, Pose.PINCH, 0.15))
+    assert s.c.pinch.grabbed
+    x0 = s.c.cursor[0]
+    s.run(1.0, lambda i, n: _box_hand(s, 0.6 + 0.05 * i / (n - 1), 0.5, Pose.PINCH, 0.15))   # slow
+    assert s.c.cursor[0] - x0 > 55        # finger moved 50 px; slowed down it was 50
+
+
+def test_fast_movement_reaches_the_screen_edge():
+    s = Script().activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5))
+    s.run(0.25, lambda i, n: _box_hand(s, 0.5 + 0.55 * i / (n - 1), 0.5))  # quick flick right
+    s.run(0.3, lambda i, n: _box_hand(s, 1.05, 0.5))
+    assert s.c.cursor[0] > 990
+
+
+def test_precision_cursor_starts_under_the_finger_after_lowering():
+    s = Script().activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5))
+    s.run(1.5, lambda i, n: _box_hand(s, 0.5 + 0.1 * i / (n - 1), 0.5))   # slow: cursor lags
+    s.run(0.5, lambda i, n: None)
+    s.run(0.4, lambda i, n: _box_hand(s, 0.3, 0.7))
+    assert abs(s.c.cursor[0] - 300) < 15 and abs(s.c.cursor[1] - 700) < 15
+
+
+def test_no_cursor_jump_after_a_click():
+    """Live test 7 (phase2g, 44.3 s): the hand moved while pinched, and on release the
+    cursor jumped 93 px to the finger. It now carries on from where it clicked."""
+    s = Script(cursor_box="fixed").activate()
+    s.c.screen = (1000.0, 1000.0)
+    s.run(0.8, lambda i, n: _box_hand(s, 0.5, 0.5))
+    s.run(0.3, lambda i, n: _box_hand(s, 0.5, 0.5 + 0.08 * i / n, Pose.PINCH, 0.15))  # hand sinks
+    s.run(0.3, lambda i, n: _box_hand(s, 0.5, 0.58))                   # released, held still
+    click = next(a for a in s.actions if a.kind == "click")
+    assert np.hypot(s.c.cursor[0] - click.x, s.c.cursor[1] - click.y) < 10
+    s.run(0.6, lambda i, n: _box_hand(s, 0.5 + 0.4 * i / n, 0.58))     # a fast move
+    assert s.c.cursor[0] > 750                                          # still reaches far

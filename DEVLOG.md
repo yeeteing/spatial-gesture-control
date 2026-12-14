@@ -459,3 +459,58 @@ User approved: feature branches stay off main until tried, but the Dock app only
   bash is reading it; Control + C stops gesture control without killing the launcher.
 * launch_test.command and a second app, "Spatial Gesture Control (test)".
 Checked with a simulated GitHub remote here: test branch run, back to main, main run.
+
+## 2026-12-14 Experiment: precision when slow
+User (live test 6): the cursor moves too fast with the pointing finger; text and small
+targets are hard. Chosen to try: like a trackpad, slow movement moves the cursor less.
+* precision_min_gain 0.4 up to precision_slow 0.3 screen widths per second, rising to full
+  speed at precision_fast 1.2. Faster movement closes the gap to the finger
+  (precision_realign 0.5); the gap never exceeds precision_max_gap 120 px. The cursor never
+  moves on its own, and starts exactly under the finger when pointing (re)starts.
+* A first version re-aligned during slow movement too, which undid most of the effect
+  (median movement 4.8 to 4.2 px per frame); re-aligning only when fast gives 4.8 to 2.2.
+* Replay phase2f: median cursor movement while pointing 4.8 to 2.2 px per frame, p90 25.8
+  to 17.1; gap to the finger median 47 px. Clicks unchanged.
+Experiment: on its branch until tried in live test 7. Tests: 88 pass.
+
+## 2026-12-14 Live test 7: cursor jumps after a pinch
+Recording phase2g. "When I point and then pinch, the cursor moves down before the fingers
+meet." The click itself lands where the finger pointed (the lookback), but the cursor is
+held during the pinch and while the fingers close, and when the hold ended it caught up
+with the finger in one jump: 93 px down right after the click at 44.3 s, and a 78 px
+slide before the next pinch from an earlier hold.
+* With precision on, after a pinch or the closing hold the cursor carries on from where
+  it is; the gap to the finger closes like any precision gap (only when moving fast, and
+  never more than precision_max_gap). Pointing again after a pause, an open palm or a fist
+  still starts right under the finger.
+* Double and triple pinches are now judged by how far the finger moved between them, not
+  the cursor (the cursor no longer moves after a click, which merged three slow pinches
+  into a right click).
+Replay phase2g: median cursor move in the 0.4 s after a click 87 to 9 px; 10 clicks and 1
+double click (was 11 clicks). phase2d to phase2f unchanged. Tests: 89 pass.
+
+## 2026-12-14 Live test 8: precision cursor feels laggy
+Recording phase2h. "The cursor is lagging." The time delay is only about one frame
+(35 ms); what lags is distance: slow moves build up a gap between finger and cursor that
+only fast moves close, so the cursor trailed the fingertip by a median 70 px, nearly
+always at its limit (precision off: 20 px).
+* precision_min_gain 0.4 to 0.6, precision_max_gap 120 to 40 px.
+* A bigger gap left by a click (the hand moved while pinched) is allowed and closes by
+  precision_catch_up 0.3 of each movement; clamping it to 40 px at once snapped the
+  cursor 26 to 47 px (median) right after clicks.
+Replay phase2h: cursor to fingertip median 70 to 51 px; largest one frame step in the
+0.4 s after a click median 0 px. phase2b to phase2f clicks unchanged. Tests: 89 pass.
+
+## 2026-12-14 Live test 10: cursor trails along the menu bar
+Recording phase2j. Sweeping along the menu bar the cursor trailed the finger by about
+38 px, close to one menu item, which read as lag.
+* precision_max_gap 40 to 24 px.
+Replay phase2j: cursor to fingertip median 46 to 36 px; one frame steps after clicks
+unchanged; phase2b to phase2f clicks unchanged. Tests: 89 pass.
+
+## 2026-12-14 Live test 11: cursor speed and slow text selection
+Recording phase2k. The user wished the cursor moved "slightly more normal speed wise", and
+selecting text (a drag) felt slow.
+* precision_min_gain 0.6 to 0.8: a slow 100 px hand movement now moves the cursor about
+  75 px instead of about 50.
+* While dragging, the precision slowdown is off (gain 1): the selection follows the finger.
