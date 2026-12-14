@@ -29,6 +29,7 @@ COLORS = {               # r, g, b (0..1)
     "hint": (0.70, 0.75, 0.80),       # grey
     "pinch": (1.00, 1.00, 1.00),      # white core with a cyan halo
     "grab": (1.00, 0.62, 0.20),       # orange
+    "ready": (1.00, 0.85, 0.45),      # amber: a resting pinch, moving now drags (selects text)
     "result": (0.40, 1.00, 0.55),     # green
     "right click": (0.85, 0.55, 1.00),
 }
@@ -61,7 +62,7 @@ def style(g) -> Style:
     s.visible = True
     s.color = COLORS.get(g.state, COLORS["approach"])
     s.dots = g.count
-    if g.state in ("pinch", "grab"):
+    if g.state in ("pinch", "ready", "grab"):
         s.radius, s.alpha, s.filled, s.halo = 13.0, 0.95, True, 0.45
         return s
     # The ring closes in on the cursor as the fingers approach: 40 pt apart, 15 pt almost touching.

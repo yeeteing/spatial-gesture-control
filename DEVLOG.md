@@ -475,3 +475,13 @@ travel a drag needed, so both were clicks.
 Replay phase2i: the 82 s pinch selects about 75 px downwards. Older recordings, from when
 click pinches were held longer, gain drags (phase2b 4, phase2c 1, phase2e 3, phase2f 2,
 was 0, 0, 0, 1). Tests: 86 pass.
+
+## 2026-12-14 Live test 10: text selection starts late
+Recording phase2j. "When I pinch, hold still and move, it lags before the highlight." At
+16 s the finger started moving at 16.1 s but the drag began at 16.7 s, once it had
+travelled 0.04; nothing showed that a drag was coming.
+* drag_start_distance 0.04 to 0.025.
+* The glow turns amber once a pinch has rested and moving would drag (state "ready").
+Replay: phase2j drags start 0.13 s and 1 s earlier; phase2i's first selection attempt
+(65 s) now drags too; phase2h and phase2j clicks unchanged; phase2g one more drag (a
+pinch while lowering the hand, 38 px at the screen bottom). Tests: 87 pass.

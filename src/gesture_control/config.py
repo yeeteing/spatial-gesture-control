@@ -114,7 +114,7 @@ class ControlConfig:
     quick_close_s: float = 0.6
     pinch_open_ratio: float = 0.6       # "fingers apart" for the quick close check
     grab_mode: str = "move"             # move: pinch and move to drag | hold: hold hold_to_grab_s
-    drag_start_distance: float = 0.04  # move: palm or fingertip travel after the rest that starts a drag
+    drag_start_distance: float = 0.025 # move: palm or fingertip travel after the rest that starts a drag
     drag_hold_s: float = 0.2                # move mode: the pinch rests this long before a drag can start
     drag_still_travel: float = 0.02         # ... resting = palm within this distance (frame widths)
     hold_to_grab_s: float = 1.0
