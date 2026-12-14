@@ -498,3 +498,26 @@ slide before the next pinch from an earlier hold.
   into a right click).
 Replay phase2g: median cursor move in the 0.4 s after a click 87 to 9 px; 10 clicks and 1
 double click (was 11 clicks). phase2d to phase2f unchanged. Tests: 89 pass.
+
+## 2026-12-14 Experiment: distance based speed, too close pauses
+User idea after live test 6: speed should depend on the distance from the camera, and
+control should stop when too close to see well. Note: retest with the projector.
+* The fixed camera area (`box`) scales with the apparent palm length (least foreshortened
+  palm segment): 0.17 image widths (median at the MacBook in test 6) is the reference.
+  Further away the area shrinks (down to 0.35 of `box`), so the same arm movement still
+  crosses the screen. It cannot grow past `box`, which already fills the view at the
+  MacBook, so closer is not slower there.
+* too_close_palm 0.30: a hand that looks this big pauses control; the pill says "Too
+  close to the camera". Paused states (lowered or too close) no longer move or click.
+* Replay phase2f: area scale median 0.95 (p5 0.64), 10 of 6762 frames too close; clicks
+  unchanged. Experiment until live test 7. Tests: 87 pass.
+
+## 2026-12-14 Live test 7: false "too close" pauses
+Recording phase2g. The apparent palm length jumps on single frames (0.27 to 0.45 in one
+frame) while pointing normally, where it stays at 0.17 to 0.37 when smoothed; at 0.30
+that paused control as "too close" again and again. Only at 64 to 67 s, when the user
+leaned in, did it reach 0.6 to 0.7.
+* too_close_palm 0.30 to 0.5, judged by the median over too_close_window_s 0.3, and it
+  must last too_close_hold_s 0.5 before control pauses.
+Replay phase2g: no false "too close" pauses (was 16). phase2b to phase2f unchanged.
+Tests: 88 pass.

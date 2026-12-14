@@ -150,7 +150,8 @@ def run(cfg: AppConfig, steps: Iterable[Step], source_name: str, *, show_window:
                 stats.control_log = list(controller.log)
                 if overlay is not None:
                     overlay.update(controller.glow(t), controller.state.value, controller.progress(t)
-                                   if controller.state.value == "inactive" else 0.0, output.live)
+                                   if controller.state.value == "inactive" else 0.0, output.live,
+                                   controller.pause_reason)
                 if not show_window:
                     for a in acts:
                         if a.kind in ("activate", "deactivate", "stop", "resume"):
