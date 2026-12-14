@@ -63,6 +63,9 @@ class _Pinch:
     anchor: Optional[np.ndarray] = None   # palm where the hand last rested while pinched
     anchor_t: float = 0.0
     held: bool = False                    # the pinch rested still for drag_hold_s: may drag
+    tip_anchor: Optional[np.ndarray] = None   # pinched fingertip when the rest was reached
+    tip_ref: Optional[np.ndarray] = None      # dragging: pointer minus fingertip at the grab
+    screen_off: Optional[Tuple[float, float]] = None   # dragging: from the pointer to the press point
 
 
 @dataclass
@@ -189,7 +192,9 @@ class Controller:
         in_chain = self.chain > 0 and self.chain_at is not None and t - self.chain_at[0] <= c.double_click_s
         g.count = self.chain if in_chain or self.pending is not None else 0
         if p is not None and p.valid:
-            g.state, g.level = ("grab" if p.grabbed else "pinch"), 1.0
+            # Live test 10: selecting text felt laggy with no sign the drag was coming; a
+            # pinch that has rested (moving now drags) shows amber.
+            g.state, g.level = ("grab" if p.grabbed else "ready" if p.held else "pinch"), 1.0
             g.count = (self.chain + 1) if p.double else 1
             return g
         pointing = any(pp == Pose.POINT for (tt, pp) in self.poses if t - tt <= c.quick_close_s)
@@ -387,7 +392,15 @@ class Controller:
                     p.anchor, p.anchor_t = palm, t
                 elif t - p.anchor_t >= c.drag_hold_s:
                     p.held = True
-            self.drag_distance = float(np.hypot(*(palm - p.anchor))) if p.held else 0.0
+                    p.tip_anchor = self._tip(h)
+            # Live test 9 (phase2i): selecting text, the hand rested and then the pinched
+            # finger moved (fingertip 0.3 of the frame, palm only 0.03): the drag starts
+            # from the palm or the fingertip, whichever travelled further.
+            travel = float(np.hypot(*(palm - p.anchor))) if p.held else 0.0
+            tip = self._tip(h)
+            if p.held and tip is not None and p.tip_anchor is not None:
+                travel = max(travel, float(np.hypot(*(tip - p.tip_anchor))))
+            self.drag_distance = travel
             if c.grab_mode == "move":
                 # Like a mouse: a pinch held still is a click however long it lasts; moving
                 # the hand while pinching drags. (Second to fourth live tests: the user held
@@ -410,6 +423,10 @@ class Controller:
             moving = pose == Pose.POINT or (p is not None and p.valid and t >= self.freeze_until)
         if not moving:
             self.last_palm = None
+            return acts
+        if p is not None and p.grabbed and float(h.features.pinch_index) > self.vmin + c.release_rise / 2:
+            # Dragging and the fingers start to open: hold, so the drop lands where the drag
+            # was, not where the opening index flicks to (live test 9: 650 px up).
             return acts
         if pose == Pose.POINT and self.exit_done:
             return acts                           # hand dropping: hold where it was restored
@@ -451,6 +468,20 @@ class Controller:
         fx, fy = float(f[0]) * (self.screen[0] - 1), float(f[1]) * (self.screen[1] - 1)
         self.last_palm = np.asarray(h.palm, dtype=float)
         ref = self.raw_cursor if self.snapper is not None and self.raw_cursor is not None else self.cursor
+        p = self.pinch
+        if p is not None and p.grabbed and p.at is not None:
+            # A drag moves from where the pinch pressed, by how far the hand moves since
+            # (live test 9: it leapt 400 px at the grab, to where the pointer had drifted).
+            if p.screen_off is None:
+                # Include the movement since the pinch rested, which started the drag.
+                done = (0.0, 0.0)
+                tip = self._tip(h)
+                if tip is not None and p.tip_anchor is not None:
+                    k = ((self.screen[0] - 1) / max(bx1 - bx0, 1e-6), (self.screen[1] - 1) / max(by1 - by0, 1e-6))
+                    done = ((tip[0] - p.tip_anchor[0]) * k[0], (tip[1] - p.tip_anchor[1]) * k[1])
+                p.screen_off = (p.at[0] + done[0] - fx, p.at[1] + done[1] - fy)
+            fx = float(np.clip(fx + p.screen_off[0], 0, self.screen[0] - 1))
+            fy = float(np.clip(fy + p.screen_off[1], 0, self.screen[1] - 1))
         if np.hypot(fx - ref[0], fy - ref[1]) < c.absolute_deadzone_px:
             return None
         return fx, fy
@@ -500,6 +531,11 @@ class Controller:
         self.cursor = at
         return [Action("move", *at, note="hand lowered")]
 
+    @staticmethod
+    def _tip(h) -> Optional[np.ndarray]:
+        tip = getattr(h, "index_tip", None)
+        return None if tip is None else np.asarray(tip, dtype=float)
+
     def _pointer(self, h) -> Tuple[float, float]:
         """The point that drives the absolute cursor.
 
@@ -511,6 +547,14 @@ class Controller:
         if self.cfg.control.cursor_point != "fingertip":
             return float(palm[0]), float(palm[1])
         tip = getattr(h, "index_tip", None)
+        p = self.pinch
+        if p is not None and p.grabbed and tip is not None and self.tip_offset is not None:
+            # Dragging follows the pinched fingertip, from where the pointer was at the grab.
+            tip = np.asarray(tip, dtype=float)
+            if p.tip_ref is None:
+                p.tip_ref = palm + self.tip_offset - tip
+            q = tip + p.tip_ref
+            return float(q[0]), float(q[1])
         # Learn the offset only while the finger is clearly away from the thumb, so a
         # closing pinch does not drag the cursor along.
         if h.pose == Pose.POINT and tip is not None and h.features.pinch_index >= self.cfg.control.tip_learn_min_ratio:

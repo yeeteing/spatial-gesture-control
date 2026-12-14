@@ -459,3 +459,29 @@ User approved: feature branches stay off main until tried, but the Dock app only
   bash is reading it; Control + C stops gesture control without killing the launcher.
 * launch_test.command and a second app, "Spatial Gesture Control (test)".
 Checked with a simulated GitHub remote here: test branch run, back to main, main run.
+
+## 2026-12-14 Live test 9: holding a pinch over text could not select it
+Recording phase2i. "When I click and hold still around text, I was intuitively trying to
+select text but I cannot do it." Two pinches were held 3.9 s and 1.6 s; after resting,
+the pinched fingertip moved 0.05 of the frame (palm only 0.03), short of the 0.06 of palm
+travel a drag needed, so both were clicks.
+* A drag now starts from palm or fingertip travel after the rest, drag_start_distance
+  0.06 to 0.04.
+* The drag moves from where the pinch pressed, including the movement since the rest
+  (it leapt 400 px at the grab to where the pointer had drifted), and follows the
+  pinched fingertip.
+* When the fingers start to open the drag holds, so the drop lands where it was (the
+  opening index flicked it 650 px up).
+Replay phase2i: the 82 s pinch selects about 75 px downwards. Older recordings, from when
+click pinches were held longer, gain drags (phase2b 4, phase2c 1, phase2e 3, phase2f 2,
+was 0, 0, 0, 1). Tests: 86 pass.
+
+## 2026-12-14 Live test 10: text selection starts late
+Recording phase2j. "When I pinch, hold still and move, it lags before the highlight." At
+16 s the finger started moving at 16.1 s but the drag began at 16.7 s, once it had
+travelled 0.04; nothing showed that a drag was coming.
+* drag_start_distance 0.04 to 0.025.
+* The glow turns amber once a pinch has rested and moving would drag (state "ready").
+Replay: phase2j drags start 0.13 s and 1 s earlier; phase2i's first selection attempt
+(65 s) now drags too; phase2h and phase2j clicks unchanged; phase2g one more drag (a
+pinch while lowering the hand, 38 px at the screen bottom). Tests: 87 pass.
