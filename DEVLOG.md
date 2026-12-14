@@ -470,6 +470,17 @@ Paused at once, let go of a held drag and restarted the cursor.
 Replay phase2g: 34 pauses down to 8 (the rest are gaps of 0.8 s or more). phase2b to
 phase2f clicks unchanged, phase2e double clicks 4 to 5. Tests: 86 pass.
 
+## 2026-12-14 Live test 11: the cursor dives down before a click
+Recording phase2k. "Clicks: the cursor moves downward." At 36 s the index swung from
+pointing up to pointing down onto the thumb in 0.1 s; the closing hold waits for the ratio
+to fall under 0.6, so the cursor dove 180 px first (the click itself still landed where
+it pointed).
+* New approach_fast_drop 0.15 within approach_fast_s 0.1: a fast fall holds the cursor at
+  once, from any height.
+Replay (round 11 code): largest dive before a click phase2k 214 to 157 px, phase2j 169 to
+125, phase2i 340 to 249; pointing frames held 7 to 9% (phase2k). phase2b to phase2f
+clicks unchanged. Tests: 86 pass.
+
 ## 2026-12-14 Experiment: precision when slow
 User (live test 6): the cursor moves too fast with the pointing finger; text and small
 targets are hard. Chosen to try: like a trackpad, slow movement moves the cursor less.
@@ -636,3 +647,11 @@ clicks unchanged. Tests: 86 pass.
 User decision after live test 11: "it snaps between buttons... can we make it smoother and
 maybe no snap for now?" snap true to false by default; `snap = true` turns it back on.
 Tests: 85 pass.
+
+## 2026-12-14 Round 12 replay: fast holds that are not pinches
+Combined with the precision cursor, the fast fall hold fired 18 times in phase2k and only
+5 were pinches. Each hold was treated like a click, so the cursor then caught up slowly and
+trailed the finger (median 48 to 68 px).
+* After a hold from a fast fall alone, the cursor follows the finger again at once.
+Replay phase2k: cursor to fingertip median 68 to 36 px; dive before clicks p90 103 to 83 px
+(phase2j 147 to 119 px) compared with no fast hold. Tests: 92 pass.

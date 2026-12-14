@@ -114,6 +114,9 @@ class Controller:
     near_hist: Dict[int, Deque[Tuple[float, float]]] = field(default_factory=dict)   # per hand: t, palm length
     near_since: Dict[int, float] = field(default_factory=dict)  # per hand: looked too close since
     pause_reason: str = ""                                      # why control is paused ("too close")
+
+
+    closing_fast: bool = False                                  # the last hold came from a fast fall only
     exit_done: bool = False                                     # cursor already restored for this hand drop
     drag_distance: float = 0.0
     fast_pinch: bool = False
@@ -458,7 +461,9 @@ class Controller:
         if pose == Pose.POINT and self.exit_done:
             return acts                           # hand dropping: hold where it was restored
         if pose == Pose.POINT and self._closing(t):
-            self.carry_on = True
+            # A fast fall alone is often not a pinch (13 of 18 in phase2k): if no pinch
+            # follows, the cursor simply follows the finger again, with no slow catch up.
+            self.carry_on = not self.closing_fast
             return acts                           # fingers closing toward a pinch: hold still
         if c.cursor_mode == "absolute":
             new = self._absolute_target(h, t)
@@ -648,13 +653,15 @@ class Controller:
             return False
         r = self.ratios[-1][1]
         recent = [rr for (tt, rr) in self.ratios if t - tt <= c.approach_window_s]
+        self.closing_fast = False
         if r < c.pinch_open_ratio and max(recent) - r >= c.approach_drop:
             return True
         # Live test 11 (phase2k, 36 s): the index swung down onto the thumb in 0.1 s; the
         # ratio was still above pinch_open_ratio while the cursor dove 180 px. A fast fall
         # holds at once, wherever it starts.
         fast = [rr for (tt, rr) in self.ratios if t - tt <= c.approach_fast_s]
-        return c.approach_fast_drop > 0 and max(fast) - r >= c.approach_fast_drop
+        self.closing_fast = c.approach_fast_drop > 0 and max(fast) - r >= c.approach_fast_drop
+        return self.closing_fast
 
     def _restore_on_exit(self, t: float) -> List[Action]:
         """The hand dropped out of control: put the cursor back where it was before the
