@@ -470,3 +470,14 @@ replayed; checked with tests.)
   icon in its cell, count once) the cursor moves freely and the target under it is only
   highlighted. A lone target still pulls as before.
 Tests: 87 pass.
+
+## 2026-12-14 Live test 10: snapping still stuck in the menu bar
+Recording phase2j (59 to 70 s, along the macOS and Chrome menu bars). The crowd rule
+never applied there: the lookup sampled only 26 pt around the cursor, so from the
+middle of a 40 to 80 pt wide menu item it never saw the neighbours, and it counted
+targets within the 28 pt snap radius, where neighbours 30 pt away did not count.
+* The lookup samples two rings, 20 and 48 pt, left, right, up and down (9 points, as
+  before).
+* Targets count as crowded within the release distance (44 pt), not the snap radius.
+Not replayable (recordings hold no screen targets); a menu bar test covers it.
+Tests: 88 pass.
