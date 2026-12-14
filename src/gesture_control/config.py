@@ -140,6 +140,7 @@ class ControlConfig:
     snap_radius: float = 28.0               # points: snap when this close to a target
     snap_release: float = 44.0              # points: stay snapped until this far away
     snap_max_size: tuple = (240.0, 120.0)   # snap an axis only if the target is smaller than this
+    snap_crowd: int = 2                     # this many separate targets in reach: highlight only (0 = off)
     glow: bool = True                       # macOS on screen glow at the cursor (replaces the window)
 
 

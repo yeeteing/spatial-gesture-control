@@ -574,3 +574,14 @@ travel a drag needed, so both were clicks.
 Replay phase2i: the 82 s pinch selects about 75 px downwards. Older recordings, from when
 click pinches were held longer, gain drags (phase2b 4, phase2c 1, phase2e 3, phase2f 2,
 was 0, 0, 0, 1). Tests: 86 pass.
+
+## 2026-12-14 Live test 9: snapping feels stuck among many targets
+"Where there are a lot of possible clicks to snap to, it gets laggy: it sticks to one
+clickable item, then another." The snapper pulls the cursor onto the center of any target
+within 28 points and holds it until 44 points away, so among close targets the cursor
+hopped from center to center. (Recordings hold no screen targets, so this cannot be
+replayed; checked with tests.)
+* New snap_crowd 2: with two or more separate targets in reach (nested frames, like an
+  icon in its cell, count once) the cursor moves freely and the target under it is only
+  highlighted. A lone target still pulls as before.
+Tests: 87 pass.

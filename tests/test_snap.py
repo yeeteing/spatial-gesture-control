@@ -36,12 +36,30 @@ def test_wide_row_snaps_vertically_only():
 
 
 def test_moves_to_neighbour_target_when_clearly_inside_it():
-    right = (170.0, 100.0, 64.0, 64.0)
+    right = (240.0, 100.0, 64.0, 64.0)                     # 76 pt apart: not crowded
     s = Snapper()
     s.set_targets([ICON, right])
-    assert s.apply(150, 132) == (132, 132)
-    assert s.apply(180, 132) == (202, 132)                # inside the neighbour: switch
+    assert s.apply(170, 132) == (132, 132)
+    assert s.apply(245, 132) == (272, 132)                # inside the neighbour: switch
     assert s.current == right
+
+
+def test_crowded_targets_only_highlight():
+    """Live test 9: among close targets the cursor hopped from center to center and felt
+    stuck. With two or more separate targets in reach it moves freely."""
+    right = (170.0, 100.0, 64.0, 64.0)                     # 6 pt gap
+    s = Snapper()
+    s.set_targets([ICON, right])
+    assert s.apply(150, 140) == (150, 140) and s.current == ICON
+    assert s.apply(168, 140) == (168, 140) and s.current is None
+    assert s.apply(180, 140) == (180, 140) and s.current == right
+
+
+def test_an_icon_inside_its_cell_is_one_target():
+    cell = (96.0, 96.0, 72.0, 72.0)                        # contains ICON
+    s = Snapper()
+    s.set_targets([ICON, cell])
+    assert s.apply(80, 132) == (132, 132)                 # still snaps
 
 
 def test_controller_clicks_the_snapped_target():
