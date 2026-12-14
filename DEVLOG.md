@@ -472,3 +472,13 @@ control should stop when too close to see well. Note: retest with the projector.
   close to the camera". Paused states (lowered or too close) no longer move or click.
 * Replay phase2f: area scale median 0.95 (p5 0.64), 10 of 6762 frames too close; clicks
   unchanged. Experiment until live test 7. Tests: 87 pass.
+
+## 2026-12-14 Live test 7: false "too close" pauses
+Recording phase2g. The apparent palm length jumps on single frames (0.27 to 0.45 in one
+frame) while pointing normally, where it stays at 0.17 to 0.37 when smoothed; at 0.30
+that paused control as "too close" again and again. Only at 64 to 67 s, when the user
+leaned in, did it reach 0.6 to 0.7.
+* too_close_palm 0.30 to 0.5, judged by the median over too_close_window_s 0.3, and it
+  must last too_close_hold_s 0.5 before control pauses.
+Replay phase2g: no false "too close" pauses (was 16). phase2b to phase2f unchanged.
+Tests: 88 pass.

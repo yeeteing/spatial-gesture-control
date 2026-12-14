@@ -524,7 +524,16 @@ def test_too_close_to_the_camera_pauses_control():
     s = Script().activate()
     s.run(0.5, lambda i, n: _sized_hand(s, 0.5, 0.4, 0.17))
     assert s.c.state == State.ACTIVE
-    s.run(0.5, lambda i, n: _sized_hand(s, 0.5, 0.4, 0.4))
+    s.run(0.3, lambda i, n: _sized_hand(s, 0.5, 0.4, 0.6))
+    assert s.c.state == State.ACTIVE                   # not yet: it has to last
+    s.run(0.6, lambda i, n: _sized_hand(s, 0.5, 0.4, 0.6))
     assert s.c.state == State.PAUSED and s.c.pause_reason == "too close"
     s.run(0.5, lambda i, n: _sized_hand(s, 0.5, 0.4, 0.17))
     assert s.c.state == State.ACTIVE
+
+
+def test_a_few_big_palm_frames_do_not_pause():
+    """Live test 7: single frames measured the palm at 0.45 and more during normal use."""
+    s = Script().activate()
+    s.run(2.0, lambda i, n: _sized_hand(s, 0.5, 0.4, 0.8 if i % 3 == 0 else 0.2))
+    assert s.c.state == State.ACTIVE and s.c.pause_reason == ""

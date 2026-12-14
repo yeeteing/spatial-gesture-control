@@ -20,7 +20,7 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Deque, List, Optional, Sequence, Tuple
+from typing import Deque, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -100,6 +100,8 @@ class Controller:
     palm_hist: Deque[Tuple[float, float]] = field(default_factory=lambda: deque(maxlen=60))   # t, palm y
     point_since: float = -1e9                                   # pointing (re)started: lookbacks stop here
     palm_len: Optional[float] = None                            # smoothed apparent palm length
+    near_hist: Dict[int, Deque[Tuple[float, float]]] = field(default_factory=dict)   # per hand: t, palm length
+    near_since: Dict[int, float] = field(default_factory=dict)  # per hand: looked too close since
     pause_reason: str = ""                                      # why control is paused ("too close")
     exit_done: bool = False                                     # cursor already restored for this hand drop
     drag_distance: float = 0.0
@@ -252,7 +254,7 @@ class Controller:
     def _update_presence(self, hands: Sequence, t: float) -> List[Action]:
         c = self.cfg.control
         raised = [h for h in hands if h.palm[1] < c.lowered_y]
-        near = [h for h in raised if self._too_close(h)]
+        near = [h for h in raised if self._too_close(h, t)]
         self.pause_reason = "too close" if raised and len(near) == len(raised) else ""
         raised = [h for h in raised if h not in near]
         if raised:
@@ -467,12 +469,25 @@ class Controller:
         from .features import apparent_palm_length
         return apparent_palm_length(raw.landmarks, raw.world, raw.image_size)
 
-    def _too_close(self, h) -> bool:
+    def _too_close(self, h, t: float) -> bool:
+        """The hand looks too big for long enough: the user is right at the camera.
+
+        Live test 7 (phase2g): single frame palm lengths jumped to 0.45 and more during
+        normal pointing (at 0.17 to 0.37), which paused control. So the median of the last
+        too_close_window_s must stay at too_close_palm or more for too_close_hold_s."""
         c = self.cfg.control
         if c.too_close_palm <= 0:
             return False
         length = self._apparent_palm(h)
-        return length is not None and length >= c.too_close_palm
+        hist = self.near_hist.setdefault(h.track_id, deque(maxlen=30))
+        if length is not None:
+            hist.append((t, length))
+        recent = [v for (tt, v) in hist if t - tt <= c.too_close_window_s]
+        if not recent or float(np.median(recent)) < c.too_close_palm:
+            self.near_since.pop(h.track_id, None)
+            return False
+        since = self.near_since.setdefault(h.track_id, t)
+        return t - since >= c.too_close_hold_s
 
     def _distance_box(self, h) -> Tuple[float, float, float, float]:
         """Distance based speed (experiment after live test 6, the user's idea): the camera
