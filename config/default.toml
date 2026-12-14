@@ -137,8 +137,9 @@ double_click_max_move_px = 40.0   # cursor may move this much between the pinche
 # The double click is held back up to double_click_s to see whether a third pinch follows.
 # "three_finger" (thumb on index + middle) read curled fingers as a fist; "off" disables it.
 secondary_click = "triple_pinch"
-snap = true                    # magnetic snapping: the cursor snaps onto nearby icons, buttons,
-                               # folders, links and rows (macOS accessibility info; live mode)
+snap = false                   # magnetic snapping: the cursor snaps onto nearby icons, buttons,
+                               # folders, links and rows (macOS accessibility info; live mode).
+                               # Off for now (user decision 2026-12-14, live test 11: it felt stuck)
 snap_radius = 28.0             # points: snap when the cursor comes this close to a target
 snap_release = 44.0            # points: stay on the target until this far away
 snap_max_size = [240.0, 120.0] # snap an axis only for targets smaller than this (a wide list row

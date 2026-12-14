@@ -67,9 +67,10 @@ The finished product shows no window. Feedback is drawn over everything, click t
   counts as a pinch). Dots below it count the pinches of a double or triple pinch. The
   result (CLICK, DOUBLE CLICK, RIGHT CLICK, GRAB, DROP) appears separately once decided.
   A resting hand that is not pointing shows at most a faint grey ring.
-* **Magnetic snapping:** near an icon, button, folder, link or list row the cursor snaps onto
-  it and a blue frame highlights it, so hand shake does not matter (uses the macOS
-  accessibility information; `snap = false` in `[control]` turns it off).
+* **Magnetic snapping (off for now):** near an icon, button, folder, link or list row the
+  cursor snaps onto it and a blue frame highlights it (uses the macOS accessibility
+  information). Off by default since live test 11 (it felt stuck in menu bars); `snap = true`
+  in `[control]` turns it on.
 * **Status pill** at the top center: how to start, on, turning off, stopped.
 
 `--debug` also shows the debug window (camera view, skeleton, poses and the action log).

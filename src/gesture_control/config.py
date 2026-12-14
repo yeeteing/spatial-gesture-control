@@ -138,7 +138,7 @@ class ControlConfig:
     double_click_max_move_px: float = 40.0
     emergency_hotkey: str = "ctrl+alt+cmd"
     secondary_click: str = "triple_pinch"   # triple_pinch | three_finger | off
-    snap: bool = True                       # magnetic snapping onto clickable targets (macOS, live)
+    snap: bool = False                      # magnetic snapping onto clickable targets (macOS, live)
     snap_radius: float = 28.0               # points: snap when this close to a target
     snap_release: float = 44.0              # points: stay snapped until this far away
     snap_max_size: tuple = (240.0, 120.0)   # snap an axis only if the target is smaller than this

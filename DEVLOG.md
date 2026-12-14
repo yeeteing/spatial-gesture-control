@@ -631,3 +631,8 @@ it pointed).
 Replay (round 11 code): largest dive before a click phase2k 214 to 157 px, phase2j 169 to
 125, phase2i 340 to 249; pointing frames held 7 to 9% (phase2k). phase2b to phase2f
 clicks unchanged. Tests: 86 pass.
+
+## 2026-12-14 Snapping off for now
+User decision after live test 11: "it snaps between buttons... can we make it smoother and
+maybe no snap for now?" snap true to false by default; `snap = true` turns it back on.
+Tests: 85 pass.
