@@ -204,7 +204,9 @@ class Controller:
         in_chain = self.chain > 0 and self.chain_at is not None and t - self.chain_at[0] <= c.double_click_s
         g.count = self.chain if in_chain or self.pending is not None else 0
         if p is not None and p.valid:
-            g.state, g.level = ("grab" if p.grabbed else "pinch"), 1.0
+            # Live test 10: selecting text felt laggy with no sign the drag was coming; a
+            # pinch that has rested (moving now drags) shows amber.
+            g.state, g.level = ("grab" if p.grabbed else "ready" if p.held else "pinch"), 1.0
             g.count = (self.chain + 1) if p.double else 1
             return g
         pointing = any(pp == Pose.POINT for (tt, pp) in self.poses if t - tt <= c.quick_close_s)

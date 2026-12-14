@@ -648,3 +648,16 @@ def test_select_text_by_moving_the_pinched_finger():
     assert np.hypot(down.x - press[0], down.y - press[1]) < 5    # starts where it pressed
     assert up.y - down.y > 60                                    # selected downwards
     assert up.y > down.y                                         # not flicked up on release
+
+
+def test_glow_shows_when_a_resting_pinch_is_ready_to_drag():
+    """Live test 10: selecting text felt laggy with no sign the drag was coming."""
+    s = Script().activate()
+    s.run(0.8, lambda i, n: hand(Pose.POINT))
+    s.run(0.1, lambda i, n: hand(Pose.PINCH, pinch=0.15))
+    assert s.c.glow(s.t).state == "pinch"
+    s.run(0.3, lambda i, n: hand(Pose.PINCH, pinch=0.15))       # rested
+    assert s.c.glow(s.t).state == "ready"
+    from gesture_control.glow import style
+    st = style(s.c.glow(s.t))
+    assert st.visible and st.filled

@@ -592,3 +592,13 @@ Recording phase2j. Sweeping along the menu bar the cursor trailed the finger by 
 * precision_max_gap 40 to 24 px.
 Replay phase2j: cursor to fingertip median 46 to 36 px; one frame steps after clicks
 unchanged; phase2b to phase2f clicks unchanged. Tests: 89 pass.
+
+## 2026-12-14 Live test 10: text selection starts late
+Recording phase2j. "When I pinch, hold still and move, it lags before the highlight." At
+16 s the finger started moving at 16.1 s but the drag began at 16.7 s, once it had
+travelled 0.04; nothing showed that a drag was coming.
+* drag_start_distance 0.04 to 0.025.
+* The glow turns amber once a pinch has rested and moving would drag (state "ready").
+Replay: phase2j drags start 0.13 s and 1 s earlier; phase2i's first selection attempt
+(65 s) now drags too; phase2h and phase2j clicks unchanged; phase2g one more drag (a
+pinch while lowering the hand, 38 px at the screen bottom). Tests: 87 pass.
