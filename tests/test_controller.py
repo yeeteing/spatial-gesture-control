@@ -287,6 +287,7 @@ def test_pinch_and_move_drags_from_the_press_point():
     s = Script(secondary_click="off").activate()
     s.run(0.8, lambda i, n: hand(Pose.POINT, x=0.5, pinch=0.8))
     at = s.c.cursor
+    s.run(0.3, lambda i, n: hand(Pose.PINCH, x=0.5, pinch=0.15))      # grab: rest a moment
     s.run(1.0, lambda i, n: hand(Pose.PINCH, x=0.5 + 0.15 * i / (n - 1), pinch=0.15))
     s.run(0.3, lambda i, n: hand(Pose.POINT, x=0.65, pinch=0.8))
     down = next(a for a in s.actions if a.kind == "down")
@@ -409,4 +410,14 @@ def test_two_frame_noise_spike_does_not_split_a_pinch_at_30_fps():
     frames([0.8] * 15, Pose.POINT)
     frames([0.12] * 6 + [0.37, 0.33] + [0.11] * 6, Pose.PINCH)
     frames([0.8] * 40, Pose.POINT)
+    assert s.kinds() == ["click"]
+
+
+def test_hand_dropping_while_pinched_clicks_instead_of_dragging():
+    """Live test 6 (phase2f, 167 s and 226 s): the hand moved down from the press on,
+    which started drags; without a resting moment it stays a click."""
+    s = Script(secondary_click="off").activate()
+    s.run(0.8, lambda i, n: hand(Pose.POINT, y=0.5, pinch=0.8))
+    s.run(0.5, lambda i, n: hand(Pose.PINCH, y=0.5 + 0.25 * i / (n - 1), pinch=0.15))
+    s.run(0.3, lambda i, n: hand(Pose.POINT, y=0.75, pinch=0.8))
     assert s.kinds() == ["click"]

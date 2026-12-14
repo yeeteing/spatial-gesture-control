@@ -96,6 +96,9 @@ pinch_open_ratio = 0.6         # ... clearly apart: thumb to index distance over
 grab_mode = "move"             # move: pinch, then move the hand to drag (a pinch held still is a
                                # click, however long); hold: pinch held hold_to_grab_s grabs
 drag_start_distance = 0.06     # move: hand travel while pinched that starts a drag (frame widths)
+drag_hold_s = 0.2              # move: pinch, rest this long, then move to drag (live test 6: a hand
+                               # dropping while pinched started three drags; 0 disables)
+drag_still_travel = 0.02       # ... resting = palm moves less than this (frame widths)
 hold_to_grab_s = 1.0           # hold mode only
 double_click_s = 1.0           # next pinch starts within this time after the last release: double/triple
                                # (fourth live test: about 1 to 1.5 s between the user's pinches)
