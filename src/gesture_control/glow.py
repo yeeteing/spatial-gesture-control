@@ -205,9 +205,11 @@ def _view_classes():
     return _VIEW_CLASSES
 
 
-def pill_text(state: str, progress: float, live: bool) -> Tuple[str, Tuple[float, float, float]]:
+def pill_text(state: str, progress: float, live: bool, reason: str = "") -> Tuple[str, Tuple[float, float, float]]:
     """Status pill text and dot color for a controller state."""
     tag = "" if live else "  (dry run)"
+    if reason == "too close" and state in ("paused", "deactivating"):
+        return "Too close to the camera: move back" + tag, (1.0, 0.8, 0.3)
     if state == "stopped":
         return "Stopped: Ctrl Opt Cmd resumes" + tag, (1.0, 0.3, 0.3)
     if state == "active":
@@ -268,7 +270,7 @@ class GlowOverlay:
         win.setContentView_(view)
         return win, view
 
-    def update(self, glow, state: str, progress: float, live: bool) -> None:
+    def update(self, glow, state: str, progress: float, live: bool, reason: str = "") -> None:
         """Called once per camera frame. glow: controller.Glow; cursor in Quartz points
         (origin top left of the main screen)."""
         s = style(glow)
@@ -302,7 +304,7 @@ class GlowOverlay:
                 self.target.setNeedsDisplay_(True)
                 self.target.displayIfNeeded()
             self._last_target = tgt
-        text, color = pill_text(state, progress, live)
+        text, color = pill_text(state, progress, live, reason)
         key = (text, color, round(progress, 2))
         if key != self._last_pill:
             self.pill.text, self.pill.color, self.pill.progress = text, color, progress
