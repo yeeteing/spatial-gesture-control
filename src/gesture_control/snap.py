@@ -40,6 +40,15 @@ def _distance(p: Tuple[float, float], r: Rect) -> float:
     return (dx * dx + dy * dy) ** 0.5
 
 
+def _overlap(a: Rect, b: Rect) -> float:
+    """Intersection over union of two frames."""
+    ix = max(0.0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]))
+    iy = max(0.0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    union = a[2] * a[3] + b[2] * b[3] - inter
+    return inter / union if union > 0 else 0.0
+
+
 def _same(a: Rect, b: Rect, tol: float = 3.0) -> bool:
     return all(abs(u - v) <= tol for u, v in zip(a, b))
 
@@ -68,6 +77,12 @@ class Snapper:
         # The current target stays even if the latest lookup missed it (the lookup samples
         # around the raw cursor, and runs a little behind).
         cur = self.current
+        if cur is not None and not any(_same(r, cur) for r in snappable):
+            # The same element with a new frame (Dock icons grow as the cursor nears them):
+            # follow it, so the highlight matches the icon.
+            moved = [r for r in snappable if _overlap(r, cur) >= 0.5]
+            if moved:
+                cur = max(moved, key=lambda r: _overlap(r, cur))
         if cur is not None and _distance(p, cur) <= self.release:
             # Keep the current target unless the cursor is clearly inside another one.
             if best is None or best_d > 0 or _distance(p, cur) == 0:
