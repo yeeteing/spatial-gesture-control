@@ -11,6 +11,19 @@ real mouse (needs Accessibility permission for Terminal).
 All processing is local. No frames leave the Mac, and recordings store landmark numbers,
 never images.
 
+## Demo
+
+<!-- Replace this with the clip: drop the file in docs/media/ and reference it here.
+     Keep it under about 10 seconds: activate, move the cursor, click, double click. -->
+
+_Demo clip to be added._
+
+## Requirements
+
+macOS, Python 3.11 or newer (developed and tested on 3.13), and the built in camera.
+Mouse output uses Quartz, so macOS is the only supported platform today; the gesture
+logic itself has no platform specific code.
+
 ## Quick start (macOS)
 
 ```bash
@@ -39,6 +52,9 @@ requirements changed, and starts `./run.sh --live`. Because everything still run
 Terminal, the camera and Accessibility permissions Terminal already has keep working.
 Quit with Control + C in that window; the emergency stop is Control + Option + Command.
 You can also double click `launch.command` in Finder.
+
+If you forked this repository, note that the launcher pulls from whatever `origin` your
+clone points at, so a fork updates itself from your own fork, not from upstream.
 
 The same script also creates **Spatial Gesture Control (test).app**. It runs the newest
 `test/...` branch instead of main, so you can try a change before it goes into main; when
@@ -158,3 +174,16 @@ as a transparent macOS overlay (Phase 5), per app profiles (e.g. Blender).
 3. Phase 3: one palm swipes (page navigation, scroll)
 4. Phase 4: two palm swipes (desktops, Mission Control, App Exposé) and zoom
 5. Phase 5: activation and deactivation with the top center status indicator
+
+## Contributing
+
+See `CONTRIBUTING.md`. The logic tests run anywhere with numpy and pytest, no camera and
+no macOS needed:
+
+```bash
+python -m pytest -q
+```
+
+## License
+
+MIT. See `LICENSE`.
