@@ -1,9 +1,10 @@
 # Instructions for Claude Code
 
 ## Source of truth: Notion
-Project page: https://app.notion.com/p/42e2ab6ff77781b195cbf6bddf90500a
+The project page is a private Notion page. Its link is in the Claude Code project
+instructions, not in this repository, because this repository is public.
 
-At the start of every session, read the page with the Notion connector, especially the
+At the start of every session, read that page with the Notion connector, especially the
 **Decisions and ideas** section:
 * **Decisions** are requirements. Follow them.
 * **Ideas** are not to be built until they move to Decisions.
